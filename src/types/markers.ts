@@ -5,19 +5,22 @@ export interface MarkerShape {
 	width: number; // px, at 1x
 	height: number;
 	path: string; // SVG path data, in the same px coordinates
-	// filled shape, a line with its halo (section), a dashed ring (several), or a plain
-	// thin line with no halo (the chevrons on a section line)
+	// filled shape, a line with its halo (section), a ring (several), or a plain thin
+	// line with no halo (the chevrons on a section line)
 	draw: 'fill' | 'line' | 'ring' | 'stroke';
-	dash?: number[]; // the ring's dash pattern, px
 	lineWidth?: number; // 'stroke' only, px
 	colourVar: string; // CSS variable in _map.scss
 }
 
-// What one marker stands for: a camera type, or 'several' - one spot with two or more
-// cameras, same type or not (VXM-007, the grey dashed ring with the count).
+// What one marker draws: a camera type - one camera, or several of that type at one
+// spot (the larger shape with the count) - or 'several': one spot with cameras of
+// different types (the solid grey ring with the count) (VXM-007, VXM-013 R15).
 export type MarkerKind = CameraType | 'several';
 
 export type MarkerShapes = Partial<Record<MarkerKind, MarkerShape>>;
+
+// The larger shapes for a spot with several cameras of one type (VXM-013 R15).
+export type SpotShapes = Partial<Record<CameraType, MarkerShape>>;
 
 // What the map's camera source holds: one point per camera, with only the fields the
 // map needs (plan.md → "GeoJSON built from the map fields only"). Type aliases, not
@@ -27,8 +30,8 @@ export type CameraFeature = {
 	geometry: { type: 'Point'; coordinates: LngLat };
 	properties: {
 		id: string; // the first camera at this spot
-		type: MarkerKind;
-		count: number; // cameras at this spot (1 for most)
+		type: MarkerKind; // what the marker draws (spotKind())
+		count: number; // cameras at this spot (1 for most; above 1 → the count is drawn)
 	};
 };
 
@@ -103,7 +106,7 @@ export type SelectedSpot = { id: string; position: LngLat; ids: string[] };
 // section's own shape for a one-point section (turned like its icon), or a band along
 // a section line.
 export type SelectionShape =
-	| { kind: 'ring'; position: LngLat }
+	| { kind: 'ring'; position: LngLat; radius: number } // px at icon scale 1
 	| { kind: 'section'; position: LngLat; angle: number }
 	| { kind: 'line'; id: string };
 

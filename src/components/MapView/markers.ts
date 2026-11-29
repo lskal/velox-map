@@ -10,6 +10,8 @@ import {
 	MARKER_LINE_WIDTH,
 	MARKER_RING_WIDTH,
 	MARKER_SHAPES,
+	SPOT_COUNT_SIZE,
+	SPOT_SHAPES,
 } from '@/config/markers';
 import type { CountryMapSettings } from '@/types/map';
 import type {
@@ -38,7 +40,7 @@ export function cssColour(name: string): string {
 }
 
 // One icon on a small canvas, exactly the designed path (plan D1, D2).
-function drawMarker(shape: MarkerShape): ImageData {
+const drawMarker = (shape: MarkerShape): ImageData => {
 	const canvas = document.createElement('canvas');
 	canvas.width = shape.width * PIXEL_RATIO;
 	canvas.height = shape.height * PIXEL_RATIO;
@@ -61,14 +63,12 @@ function drawMarker(shape: MarkerShape): ImageData {
 		context.lineWidth = MARKER_HALO_WIDTH;
 		context.stroke(path);
 	} else if (shape.draw === 'ring') {
-		// Hollow dashed ring (the 'several' icon): filled with the halo colour so the
-		// count stays readable, the dashed ring on top - as on the canvas board.
+		// Ring (the 'several' icon): filled with the halo colour so the count stays
+		// readable, the solid ring on top - as on the canvas board.
 		context.fillStyle = halo;
 		context.fill(path);
 		context.strokeStyle = colour;
 		context.lineWidth = MARKER_RING_WIDTH;
-		context.lineCap = 'butt';
-		context.setLineDash(shape.dash ?? []);
 		context.stroke(path);
 	} else if (shape.draw === 'stroke') {
 		// A thin line, no halo (the chevrons sit on the section line).
@@ -86,7 +86,7 @@ function drawMarker(shape: MarkerShape): ImageData {
 	}
 
 	return context.getImageData(0, 0, canvas.width, canvas.height);
-}
+};
 
 // Adds an icon to the map's style, or redraws it (theme switch: new colours).
 export function addShapeImage(
@@ -109,24 +109,21 @@ export function isClusterLayer(id: string): id is ClusterLayer {
 	return (CLUSTER_LAYERS as readonly string[]).includes(id);
 }
 
-// The device count inside the 'several' ring (canvas: 11 px, bold, the ring's grey).
-const SEVERAL_COUNT = {
-	'text-field': ['to-string', ['get', 'count']] as ExpressionSpecification,
-	'text-font': ['Noto Sans Bold'],
-	'text-allow-overlap': true,
-};
-const SEVERAL_TEXT_SIZE = 11; // px at icon scale 1
 const NOT_CLUSTERED: ExpressionSpecification = ['!', ['has', 'point_count']];
+const IS_SPOT: ExpressionSpecification = ['>', ['get', 'count'], 1];
+
+// A same-spot marker's image: '<type>-spot' (SPOT_SHAPES).
+const spotImage = (type: string) => `${type}-spot`;
 
 // A grey circle with a number (DESIGN.md → Cluster: 34 px, 4 px soft ring, white bold
 // text) - for clusters, and for lone cameras below the marker zoom (plan D5).
-function addCircleWithCount(
+const addCircleWithCount = (
 	map: MapLibreMap,
 	id: string,
 	filter: ExpressionSpecification,
 	count: ExpressionSpecification,
 	maxzoom?: number,
-) {
+) => {
 	map.addLayer({
 		id,
 		type: 'circle',
@@ -154,7 +151,7 @@ function addCircleWithCount(
 		},
 		paint: { 'text-color': cssColour('--color-cluster-text') },
 	});
-}
+};
 
 // Icons grow with the zoom (VXM-007 R5): 'interpolate' goes smoothly from one
 // [zoom, scale] pair to the next, and keeps the first / last scale outside them.
@@ -173,6 +170,9 @@ export function addMarkers(
 ) {
 	for (const [type, shape] of Object.entries(MARKER_SHAPES)) {
 		if (shape) addShapeImage(map, type, shape);
+	}
+	for (const [type, shape] of Object.entries(SPOT_SHAPES)) {
+		if (shape) addShapeImage(map, spotImage(type), shape);
 	}
 
 	if (map.getSource(CAMERA_SOURCE)) return; // already there for this style
@@ -208,22 +208,36 @@ export function addMarkers(
 	}
 
 	const iconSize = iconSizeExpression(settings);
-	// The count inside the 'several' ring grows with it: 11 px x the same scale.
-	const countSize: ExpressionSpecification = [
-		'interpolate',
-		['linear'],
-		['zoom'],
-		...settings.iconSize.flatMap(([zoom, scale]) => [
-			zoom,
-			SEVERAL_TEXT_SIZE * scale,
-		]),
-	];
+	// A spot's count (R15): 11 px x the icons' scale, drawn only when a spot holds more
+	// than one camera ('' draws nothing).
+	const count = {
+		'text-field': [
+			'case',
+			IS_SPOT,
+			['to-string', ['get', 'count']],
+			'',
+		] as ExpressionSpecification,
+		'text-font': ['Noto Sans Bold'],
+		'text-size': [
+			'interpolate',
+			['linear'],
+			['zoom'],
+			...settings.iconSize.flatMap(([zoom, scale]) => [
+				zoom,
+				SPOT_COUNT_SIZE * scale,
+			]),
+		] as ExpressionSpecification,
+		'text-allow-overlap': true,
+	};
 
 	// One layer per type, bottom → top (plan D3), from the marker zoom when clustered.
 	for (const type of MARKER_LAYER_ORDER) {
 		// One-point sections are drawn from their own source, turned to the road
 		// (sectionIcons.ts, VXM-010 D1); they stay in this source for the clusters.
 		if (type === 'section') continue;
+		// A type with a larger spot shape: one camera → its icon, a spot → the larger
+		// one with the count in the halo colour. 'several' → the ring, count in its grey.
+		const hasSpot = type !== 'several' && SPOT_SHAPES[type] !== undefined;
 		map.addLayer({
 			id: `cameras-${type}`,
 			type: 'symbol',
@@ -231,15 +245,21 @@ export function addMarkers(
 			minzoom: settings.clustered ? settings.markerMinZoom : 0,
 			filter: ['all', NOT_CLUSTERED, ['==', ['get', 'type'], type]],
 			layout: {
-				'icon-image': type,
+				'icon-image': hasSpot
+					? ([
+							'case',
+							IS_SPOT,
+							spotImage(type),
+							type,
+						] as ExpressionSpecification)
+					: type,
 				'icon-size': iconSize,
 				'icon-allow-overlap': true,
-				...(type === 'several'
-					? { ...SEVERAL_COUNT, 'text-size': countSize }
-					: {}),
+				...(hasSpot || type === 'several' ? count : {}),
 			},
-			paint:
-				type === 'several'
+			paint: hasSpot
+				? { 'text-color': cssColour(MARKER_HALO_VAR) }
+				: type === 'several'
 					? { 'text-color': cssColour('--color-marker-several') }
 					: {},
 		});
