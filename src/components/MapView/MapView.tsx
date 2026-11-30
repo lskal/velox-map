@@ -10,7 +10,7 @@ import { COUNTRY_MAP, MAP_STYLE_URLS } from '@/config/map';
 import { useTheme } from '@/hooks/useTheme';
 import { toCameraFeatures } from '@/lib/cameraFeatures';
 import { getTheme } from '@/lib/theme';
-import type { MapViewProps } from '@/types/mapView';
+import type { MapViewProps } from '@/types/props';
 import type {
 	CameraFeatureCollection,
 	CameraSpot,
@@ -147,7 +147,7 @@ export default function MapView({
 		// loaded (VXM-010 D1). setData() makes the map idle again, but then nothing is
 		// left to read, so this doesn't loop.
 		map.on('idle', () => {
-			const { found, noRoad } = readRoadAngles(
+			const found = readRoadAngles(
 				map,
 				sectionsRef.current,
 				anglesRef.current,
@@ -155,9 +155,6 @@ export default function MapView({
 				COUNTRY_MAP.FR,
 			);
 			if (found === 0) return;
-			console.info(
-				`Map: road angle read for ${found} sections at zoom ${map.getZoom().toFixed(1)} - ${noRoad} with no road within 30 m (horizontal for now)`,
-			);
 			updateSectionIcons(
 				map,
 				toSectionIconCollection(
@@ -199,23 +196,7 @@ export default function MapView({
 
 	// The cameras into the map's source - now, and kept in the ref for the next style load.
 	useEffect(() => {
-		const { features, spotOf, ...counts } = toCameraFeatures(cameras);
-		if (counts.cameras > 0) {
-			console.info(
-				`Map: ${counts.cameras} cameras on ${counts.spots} spots - ${counts.sharedSpots} spots hold more than one camera, ${counts.mixedSpots} of them mix types`,
-			);
-			// Where they are, to look them up (lng / lat on any map, ids in the official file).
-			if (counts.shared.length > 0) {
-				console.table(
-					counts.shared.map(spot => ({
-						lng: spot.position[0],
-						lat: spot.position[1],
-						ids: spot.ids.join(', '),
-						types: spot.types.join(', '),
-					})),
-				);
-			}
-		}
+		const { features, spotOf } = toCameraFeatures(cameras);
 		camerasRef.current = features;
 		spotsRef.current = spotOf;
 		sectionsRef.current = toSectionIcons(features);

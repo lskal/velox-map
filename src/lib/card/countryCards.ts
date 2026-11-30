@@ -4,7 +4,6 @@ import {
 	DIRECTION_TEXTS,
 	PRECISION_WORDS,
 } from '@/config/card';
-import { LICENCES_LINKS } from '@/config/map';
 import { FR_SOURCE } from '@/lib/fetchers/fr';
 import { formatDate } from '@/lib/format';
 import { bearing } from '@/lib/geo';
@@ -91,7 +90,6 @@ export const COUNTRY_CARD: Record<CountryCode, CountryCard> = {
 			name: FR_SOURCE.name,
 			url: FR_SOURCE.url,
 			licence: FR_SOURCE.licence,
-			licenceUrl: LICENCES_LINKS.licence,
 		},
 		device: TEXTS_FR.device,
 		number: camera => camera.id.replace(/^FR-/, ''),

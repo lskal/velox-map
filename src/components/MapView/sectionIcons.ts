@@ -148,16 +148,16 @@ function iconAngle(position: LngLat, lines: LngLat[][]): number | null {
 // of that try: low-zoom tiles simplify or leave out smaller roads, so the angle is read
 // again once the map is `retryZoomStep` further in (VXM-010 T10). Those few icons turn
 // once - the only exception to "no icon moving after it appears".
+// Returns how many angles it read (0 → nothing to redraw).
 export function readRoadAngles(
 	map: MapLibreMap,
 	sections: SectionIcon[],
 	angles: Map<string, number>,
 	noRoadAt: Map<string, number>,
 	settings: CountryMapSettings,
-): { found: number; noRoad: number } {
-	const result = { found: 0, noRoad: 0 };
+): number {
 	const zoom = map.getZoom();
-	if (zoom < settings.markerMinZoom) return result;
+	if (zoom < settings.markerMinZoom) return 0;
 
 	const bounds = map.getBounds();
 	const waiting = sections.filter(({ id, position }) => {
@@ -168,19 +168,17 @@ export function readRoadAngles(
 		}
 		return !angles.has(id);
 	});
-	if (waiting.length === 0) return result;
+	if (waiting.length === 0) return 0;
 
 	const lines = loadedRoadLines(map);
 	for (const section of waiting) {
 		const angle = iconAngle(section.position, lines);
 		angles.set(section.id, angle ?? 0);
-		result.found++;
 		if (angle === null) {
 			noRoadAt.set(section.id, zoom);
-			result.noRoad++;
 		} else {
 			noRoadAt.delete(section.id);
 		}
 	}
-	return result;
+	return waiting.length;
 }
