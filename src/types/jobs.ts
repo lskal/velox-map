@@ -1,3 +1,5 @@
+import type { DataSource } from '@/types/data';
+import type { CountryCode } from '@/types/map';
 import type { OverpassElement } from '@/types/osm';
 
 // Scheduled jobs (VXM-012): the status file every job writes (T2), the OSM job's log (T5).
@@ -93,4 +95,45 @@ export interface OsmPartialAnswer {
 // couldn't finish collected, keyed "<query>-<tile>". The next run reads it once.
 export interface OsmPartialFile {
 	answers: Record<string, OsmPartialAnswer>;
+}
+
+// --- Sources (VXM-014) ---
+
+// The jobs are keyed by source, not country (VXM-014 R3b): a country can have more than
+// one official source (Spain + Catalonia); a source belongs to one country.
+export type SourceKey = 'fr';
+
+// One source's settings for its jobs (VXM-014 D2): values only - the code that differs
+// per source is in api/_lib/fetchers.ts.
+export interface SourceConfig {
+	country: CountryCode;
+	job: string; // the official job's name = its Blob file and status names (fr.json, status-fr.json)
+	boxes: Box[]; // where its points may lie, for the "inside" check
+	osm?: SourceOsm; // the OSM job, when the source has one
+}
+
+export interface SourceOsm {
+	job: string; // its name = its Blob file and status names (osm-fr.json, status-osm-fr.json)
+	moreJob: string; // the collected-data file (osm-fr-more.json, not served yet)
+	box: Box; // asked in grid x grid tiles, each also limited to the country by an area filter
+	grid: number;
+	queries: OsmQuery[];
+	cameraTags: string[]; // the camera tags kept in the -more file
+	roadTags: string[]; // the road tags kept in the -more file
+}
+
+// What a source's fetch hands to the official job (VXM-014 D3). The rows stay the
+// source's own; normalising them is the app's job (plan.md → Data flow).
+export interface OfficialFetch {
+	source: DataSource;
+	dataAsOf: string; // the source's own date
+	total: number; // rows the source says it has
+	rows: unknown[];
+}
+
+// The part of a source's row the checks need (VXM-014 R12).
+export interface RowView {
+	id: string;
+	lat: number;
+	lng: number;
 }

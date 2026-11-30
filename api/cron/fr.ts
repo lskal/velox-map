@@ -1,5 +1,4 @@
-import type { JobCheckFailure } from '../../src/types/jobs';
-import type { RawFR, TrimmedFR } from '../../src/types/fr';
+import type { JobCheckFailure, SourceKey } from '../../src/types/jobs';
 import type { ReadyFile } from '../../src/types/data';
 import { isAuthorized } from '../_lib/auth.js';
 import {
@@ -8,10 +7,9 @@ import {
 	readCurrent,
 	withinChange,
 } from '../_lib/checks.js';
-import { COUNTRY_BOXES } from '../_lib/config.js';
+import { OFFICIAL_FETCH, ROW_VIEW } from '../_lib/fetchers.js';
+import { SOURCES } from '../_lib/sources.js';
 import { writeStatus } from '../_lib/status.js';
-import { FR_SOURCE, fetchFRSource } from '../../src/lib/fetchers/fr.js';
-import { toNumber, trimKeys } from '../../src/lib/fetchers/helpers.js';
 
 // VXM-012 T3 (D5; R2, R3, R4) - the official French job, daily (vercel.json → schedules).
 // Fetches the newest file from data.gouv.fr (fetchFRSource(): every page, each retried),
@@ -20,31 +18,28 @@ import { toNumber, trimKeys } from '../../src/lib/fetchers/helpers.js';
 // data/status-fr.json, success or not.
 // ?accept=1 (needs the secret like every run) skips only the ±25 % check - for a real
 // big change, after the alert (Max, 2026-11-19).
+// Its values and per-source functions come from the source list (VXM-014 D2, D3).
 
-const JOB = 'fr';
+const SOURCE: SourceKey = 'fr';
+const { job: JOB, boxes } = SOURCES[SOURCE];
+const view = ROW_VIEW[SOURCE];
 // Left out when comparing with the current file: it changes on every run.
 const IGNORE = ['fetchedAt'];
 
-// The radar number of a raw row (its keys have stray spaces, hence trimKeys).
-function radarId(raw: RawFR): string {
-	return String(trimKeys<TrimmedFR>(raw)['Numéro de radar'] ?? '').trim();
-}
-
-// The rows sorted by radar number, so the file's order is always the same and an
-// unchanged source compares as unchanged (VXM-013 D1). The app doesn't use the order.
-function sortByRadar(rows: RawFR[]): RawFR[] {
-	return rows
-		.map(row => ({ row, id: radarId(row) }))
+// The rows sorted by id, so the file's order is always the same and an unchanged source
+// compares as unchanged (VXM-013 D1). The app doesn't use the order.
+const sortById = (rows: unknown[]): unknown[] =>
+	rows
+		.map(row => ({ row, id: view(row).id }))
 		.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))
 		.map(({ row }) => row);
-}
 
 // The checks, in order; the first one that fails stops the run.
-function checkRows(
-	file: ReadyFile<RawFR>,
+const checkRows = (
+	file: ReadyFile<unknown>,
 	currentRows: number | null,
 	accept: boolean,
-): JobCheckFailure | null {
+): JobCheckFailure | null => {
 	const { rows, total } = file;
 	if (rows.length === 0) {
 		return { check: 'empty', error: 'the source returned no rows' };
@@ -65,14 +60,10 @@ function checkRows(
 	const seen = new Set<string>();
 	const duplicates: string[] = [];
 	const outside: string[] = [];
-	const boxes = COUNTRY_BOXES.FR ?? [];
-	for (const raw of rows) {
-		const row = trimKeys<TrimmedFR>(raw);
-		const id = String(row['Numéro de radar'] ?? '').trim();
+	for (const row of rows) {
+		const { id, lat, lng } = view(row);
 		if (seen.has(id)) duplicates.push(id);
 		seen.add(id);
-		const lat = toNumber(row.Latitude);
-		const lng = toNumber(row.Longitude);
 		if (!insideAny(lat, lng, boxes)) outside.push(id);
 	}
 	if (duplicates.length > 0) {
@@ -88,7 +79,7 @@ function checkRows(
 		};
 	}
 	return null;
-}
+};
 
 export async function GET(request: Request): Promise<Response> {
 	if (!isAuthorized(request)) {
@@ -96,15 +87,15 @@ export async function GET(request: Request): Promise<Response> {
 	}
 	const accept = new URL(request.url).searchParams.get('accept') === '1';
 
-	let file: ReadyFile<RawFR>;
+	let file: ReadyFile<unknown>;
 	try {
-		const source = await fetchFRSource();
+		const fetched = await OFFICIAL_FETCH[SOURCE]();
 		file = {
-			source: FR_SOURCE,
+			source: fetched.source,
 			fetchedAt: new Date().toISOString(),
-			dataAsOf: source.dataAsOf,
-			total: source.total,
-			rows: sortByRadar(source.rows),
+			dataAsOf: fetched.dataAsOf,
+			total: fetched.total,
+			rows: sortById(fetched.rows),
 		};
 	} catch (error) {
 		// data.gouv.fr not answering, even after the retries: nothing written
@@ -113,7 +104,7 @@ export async function GET(request: Request): Promise<Response> {
 		return Response.json(status, { status: 502 });
 	}
 
-	const current = await readCurrent<ReadyFile<RawFR>>(JOB);
+	const current = await readCurrent<ReadyFile<unknown>>(JOB);
 	const counts = {
 		rows: file.rows.length,
 		total: file.total,

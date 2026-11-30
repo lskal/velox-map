@@ -8,6 +8,7 @@ import type {
 	OsmQuery,
 	OsmRequestLog,
 	PublishResult,
+	SourceKey,
 } from '../../src/types/jobs';
 import type {
 	OsmExtrasFile,
@@ -34,13 +35,13 @@ import {
 	withinChange,
 } from '../_lib/checks.js';
 import {
-	GRID,
 	OSM_FRESH_HOURS,
 	OSM_PARTIAL_DAYS,
 	PAUSE_MS,
 	RUN_BUDGET_MS,
 } from '../_lib/config.js';
 import { askOverpass } from '../_lib/overpass.js';
+import { SOURCES } from '../_lib/sources.js';
 import { writeStatus } from '../_lib/status.js';
 import { COUNTRY_OSM } from '../../src/config/osm.js';
 import { toFRResult } from '../../src/lib/fetchers/fr.js';
@@ -58,10 +59,12 @@ import { matchSectionPaths } from '../../src/lib/osm/sectionPath.js';
 // wasn't clean (R3). A run that finds a file younger than 12 hours stops.
 // ?accept=1 skips the ±25 % checks; ?force=1 runs even when the file is fresh. Both need
 // the secret, like every run.
+// Its values come from the source list (VXM-014 D2).
 
-const COUNTRY = 'FR';
-const JOB = 'osm-fr';
-const MORE = 'osm-fr-more';
+const SOURCE: SourceKey = 'fr';
+const { country: COUNTRY, job: OFFICIAL_JOB } = SOURCES[SOURCE];
+const osm = SOURCES[SOURCE].osm!; // France has an OSM job
+const { job: JOB, moreJob: MORE } = osm;
 const settings = COUNTRY_OSM[COUNTRY]!;
 
 // Left out when comparing with the current files: it changes on every run (VXM-013 R1).
@@ -101,25 +104,14 @@ node["highway"="speed_camera"](${box})(area.country)->.cams;
 way(bn.cams)["highway"];
 out body;`,
 };
-const QUERY_NAMES = Object.keys(QUERIES) as OsmQuery[];
 
-// The tags worth keeping in osm-fr-more.json (T1: which ones are filled).
-const CAMERA_TAGS = ['maxspeed', 'maxspeed:hgv', 'direction', 'camera:type'];
-const ROAD_TAGS = [
-	'name',
-	'ref',
-	'lanes',
-	'maxspeed',
-	'maxspeed:hgv',
-	'tunnel',
-];
-
-const tiles = ([south, west, north, east]: Box): Box[] => {
-	const height = (north - south) / GRID;
-	const width = (east - west) / GRID;
+// The box cut into grid x grid tiles (VXM-012 D6).
+const tiles = ([south, west, north, east]: Box, grid: number): Box[] => {
+	const height = (north - south) / grid;
+	const width = (east - west) / grid;
 	const result: Box[] = [];
-	for (let row = 0; row < GRID; row++) {
-		for (let column = 0; column < GRID; column++) {
+	for (let row = 0; row < grid; row++) {
+		for (let column = 0; column < grid; column++) {
 			result.push([
 				south + row * height,
 				west + column * width,
@@ -174,7 +166,8 @@ const buildMore = (
 	const roadOf = new Map<number, OsmTags>();
 	for (const way of ways) {
 		for (const node of way.nodes ?? []) {
-			if (!roadOf.has(node)) roadOf.set(node, pick(way.tags, ROAD_TAGS));
+			if (!roadOf.has(node))
+				roadOf.set(node, pick(way.tags, osm.roadTags));
 		}
 	}
 	const redLightItems = redLight.flatMap(element => {
@@ -196,7 +189,7 @@ const buildMore = (
 		id: camera.id,
 		lat: camera.lat,
 		lon: camera.lon,
-		tags: pick(camera.tags, CAMERA_TAGS),
+		tags: pick(camera.tags, osm.cameraTags),
 		...(roadOf.has(camera.id) && { road: roadOf.get(camera.id) }),
 	}));
 	return {
@@ -275,8 +268,8 @@ export async function GET(request: Request): Promise<Response> {
 
 	const started = Date.now();
 	const { timeLeft } = deadline(RUN_BUDGET_MS);
-	const boxes = tiles(settings.overpassBox);
-	const pairs = QUERY_NAMES.flatMap(query =>
+	const boxes = tiles(osm.box, osm.grid);
+	const pairs = osm.queries.flatMap(query =>
 		boxes.map((_, index) => ({ query, tile: index + 1 })),
 	);
 	const log: OsmJobLog = {
@@ -357,9 +350,11 @@ export async function GET(request: Request): Promise<Response> {
 				return [...seen.values()];
 			};
 
-			const official = await readCurrent<ReadyFile<RawFR>>('fr');
+			const official = await readCurrent<ReadyFile<RawFR>>(OFFICIAL_JOB);
 			if (!official)
-				throw new Error('fr.json not found - the French job writes it');
+				throw new Error(
+					`${OFFICIAL_JOB}.json not found - the official job writes it`,
+				);
 			const cameras = toFRResult(official).cameras;
 			const cameraMatch = matchCameraDirections(
 				cameras,
