@@ -1,4 +1,5 @@
 import { CARD_TITLES } from '@/config/card';
+import { spotKind } from '@/lib/cameraFeatures';
 import type { Camera } from '@/types/camera';
 import type {
 	CardContent,
@@ -51,8 +52,7 @@ export function buildCard(
 		title,
 		numbers: numbersLine(cameras.map(country.number), country.device),
 		place: country.place?.(first),
-		// the same marker rule as VXM-009: one type → its shape, mixed → the grey ring
-		kind: sameType ? first.type : 'several',
+		kind: spotKind(cameras), // the same rule as the marker on the map
 		rows: shared,
 		direction,
 		devices: devices.map(device => ({

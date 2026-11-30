@@ -70,11 +70,14 @@ export function toSelectionShape(
 			angle: angles.get(spot.id) ?? 0,
 		};
 	}
-	return { kind: 'ring', position: spot.position };
+	// A spot with several cameras has a larger marker (VXM-013 R15): a wider ring.
+	const radius =
+		spot.ids.length > 1 ? SELECTED_RING.spotRadius : SELECTED_RING.radius;
+	return { kind: 'ring', position: spot.position, radius };
 }
 
 // The ring or the section outline as one point (the line is a filter, not data).
-function pointData(shape: SelectionShape | null) {
+const pointData = (shape: SelectionShape | null) => {
 	return {
 		type: 'FeatureCollection' as const,
 		features:
@@ -90,21 +93,21 @@ function pointData(shape: SelectionShape | null) {
 								kind: shape.kind,
 								angle:
 									shape.kind === 'section' ? shape.angle : 0,
+								radius:
+									shape.kind === 'ring' ? shape.radius : 0,
 							},
 						},
 					]
 				: [],
 	};
-}
+};
 
 // Only the selected section's line - no id matches '' when nothing is selected.
-function lineFilter(shape: SelectionShape | null): FilterSpecification {
-	return [
-		'all',
-		['==', ['geometry-type'], 'LineString'],
-		['==', ['get', 'id'], shape?.kind === 'line' ? shape.id : ''],
-	];
-}
+const lineFilter = (shape: SelectionShape | null): FilterSpecification => [
+	'all',
+	['==', ['geometry-type'], 'LineString'],
+	['==', ['get', 'id'], shape?.kind === 'line' ? shape.id : ''],
+];
 
 // Sources, image and layers, on every style load (like the markers). Each outline sits
 // right under what it outlines, so the marker stays on top; the ring goes above all.
@@ -120,14 +123,16 @@ export function addSelection(
 
 	const accent = cssColour(SELECTED_RING.colourVar);
 	const minzoom = settings.clustered ? settings.markerMinZoom : 0;
-	// The ring grows with the icons: the same [zoom, scale] pairs as icon-size.
+	// The ring grows with the icons: the same [zoom, scale] pairs as icon-size, times
+	// the point's own radius (a single marker or a spot). The zoom has to stay the
+	// outer 'interpolate' in MapLibre, so the radius goes inside each value.
 	const ringRadius: ExpressionSpecification = [
 		'interpolate',
 		['linear'],
 		['zoom'],
 		...settings.iconSize.flatMap(([zoom, scale]) => [
 			zoom,
-			SELECTED_RING.radius * scale,
+			['*', ['get', 'radius'], scale] as ExpressionSpecification,
 		]),
 	];
 
