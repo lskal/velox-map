@@ -59,9 +59,11 @@ The licence covers the code only. The **data** shown by the app belongs to its p
 Node 24 (see `.nvmrc`).
 
 ```
-npm install
+npm ci
 npm run dev
 ```
+
+`npm ci` installs exactly what `package-lock.json` says and never rewrites it (use `npm install <package>` only to add or update a package).
 
 The data files (`/data/fr.json`, `/data/osm-fr.json`) are written by scheduled jobs on Vercel and kept in a private Vercel Blob store; the dev server forwards `/data/…` to the deployed site, so a fresh clone shows the same data without any setup. `npm run build` runs the linter and the type check first.
 
