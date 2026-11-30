@@ -33,8 +33,8 @@ export default function Footer() {
 				© <a href={LICENCES_LINKS.osm}>OpenStreetMap</a> contributors ·{' '}
 				<a href={LICENCES_LINKS.openFreeMap}>OpenFreeMap</a> ©{' '}
 				<a href={LICENCES_LINKS.openMapTiles}>OpenMapTiles</a> · Data:{' '}
-				<a href={LICENCES_LINKS.source}>Ministère de l'Intérieur</a> (
-				<a href={LICENCES_LINKS.licence}>Licence Ouverte 2.0</a>)
+				<a href={LICENCES_LINKS.source}>Ministère de l'Intérieur</a>{' '}
+				(Licence Ouverte 2.0)
 			</Text>
 		</footer>
 	);

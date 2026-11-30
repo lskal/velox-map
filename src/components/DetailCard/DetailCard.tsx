@@ -103,8 +103,9 @@ export default function DetailCard({
 					</Text>
 				)}
 				<Text variant="caption" className={styles.source}>
+					{/* The licence name as text: its link is only on the About page (VXM-013 R16) */}
 					Source: <a href={source.url}>{source.name}</a> ·{' '}
-					<a href={source.licenceUrl}>{source.licence}</a>
+					{source.licence}
 					{source.dataAsOf && (
 						<>
 							{' '}

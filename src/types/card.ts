@@ -30,8 +30,7 @@ export interface CardDevice {
 export interface CardSource {
 	name: string;
 	url: string;
-	licence: string;
-	licenceUrl: string;
+	licence: string; // the name, as plain text - the link is only on the About page
 	dataAsOf: string | null; // ISO date of the data, null while unknown
 }
 

@@ -58,5 +58,7 @@ export const LICENCES_LINKS = {
 	openFreeMap: 'https://openfreemap.org',
 	openMapTiles: 'https://openmaptiles.org',
 	source: 'https://www.data.gouv.fr/datasets/liste-des-radars-fixes-en-france/',
+	// shown only on the About page (VXM-020): the footer and the card show the licence
+	// name as text (VXM-013 R16)
 	licence: 'https://www.etalab.gouv.fr/licence-ouverte-open-licence/',
 };
