@@ -1,8 +1,8 @@
 import LogoIcon from '@/assets/icons/LogoIcon/LogoIcon';
 import MenuIcon from '@/assets/icons/MenuIcon/MenuIcon';
-import MoonIcon from '@/assets/icons/MoonIcon/MoonIcon';
 import OsmSwitch from '@/components/OsmSwitch/OsmSwitch';
 import Text from '@/components/Text/Text';
+import ThemeButton from '@/components/ThemeButton/ThemeButton';
 import { MEDIA_DESKTOP } from '@/config/breakpoints';
 import { COUNTRY_OSM } from '@/config/osm';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -10,9 +10,9 @@ import type { HeaderProps } from '@/types/props';
 import styles from './Header.module.scss';
 
 // Page header - DESIGN.md chapter 5 "Every page".
-// Language + theme are static for now (VXM-002): real, accessible elements without
-// behaviour. The OSM switch reads the map store (VXM-013 R12), so a click re-renders
-// the switch, not the header.
+// The language selector is static for now (VXM-002): a real, accessible element
+// without behaviour, until i18n (VXM-019). The OSM switch and the theme button keep
+// their own state (VXM-013 R12, R17), so a click re-renders them, not the header.
 export default function Header({ country }: HeaderProps) {
 	// Only mounted on desktop, not just hidden by CSS: two mounted switches would both
 	// close the shared card on a click outside them (VXM-010 D7).
@@ -43,13 +43,7 @@ export default function Header({ country }: HeaderProps) {
 						<option value="en">EN</option>
 						<option value="it">IT</option>
 					</select>
-					<button
-						type="button"
-						className={styles.iconButton}
-						aria-label="Switch to light mode"
-					>
-						<MoonIcon />
-					</button>
+					<ThemeButton className={styles.iconButton} />
 				</div>
 
 				{/* Mobile (below 768px): burger */}

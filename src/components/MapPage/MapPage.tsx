@@ -37,7 +37,7 @@ export default function MapPage({ country }: MapPageProps) {
 	}, [setData, status, dataAsOf]);
 
 	// The clicked marker and its card (VXM-011 D7) - on mobile too since VXM-013, with the
-	// desktop layout until the mobile card (VXM-016).
+	// desktop layout until the mobile card (VXM-017).
 	const [selected, setSelected] = useState<SelectedSpot | null>(null);
 	const closeCard = useCallback(() => setSelected(null), []);
 	// The map couldn't start (VXM-013 R8): its card wins over the data cards.

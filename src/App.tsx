@@ -15,7 +15,7 @@ const UiCheck = import.meta.env.DEV
 	? lazy(() => import('@/dev/UiCheck/UiCheck'))
 	: null;
 
-// Until the landing page and the router exist (VXM-017), / is the France map.
+// Until the router (VXM-018) and the landing page (VXM-021), / is the France map.
 const COUNTRY: CountryCode = 'FR';
 
 // The layout only (VXM-013 R11): header, the page, footer. The page owns its state;

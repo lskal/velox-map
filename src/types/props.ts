@@ -28,14 +28,14 @@ export interface DetailCardProps {
 
 export interface HeaderProps {
 	// The map page's country: decides the page controls before language + theme on
-	// desktop, e.g. the OSM switch (VXM-010). Until the router (VXM-017), App passes 'FR'.
+	// desktop, e.g. the OSM switch (VXM-010). Until the router (VXM-018), App passes 'FR'.
 	country: CountryCode;
 }
 
 // --- MapPage (VXM-013) ---
 
 export interface MapPageProps {
-	country: CountryCode; // until the router (VXM-017), App passes 'FR'
+	country: CountryCode; // until the router (VXM-018), App passes 'FR'
 }
 
 // --- MapStatus (VXM-007) ---
@@ -129,6 +129,12 @@ export interface TextProps {
 	className?: string;
 	id?: string; // e.g. a card title named by aria-labelledby (VXM-011)
 	children: ReactNode;
+}
+
+// --- ThemeButton (VXM-013) ---
+
+export interface ThemeButtonProps {
+	className?: string; // the look from the parent, e.g. the header's icon button
 }
 
 // --- Tooltip (VXM-010) ---

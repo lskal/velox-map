@@ -48,9 +48,3 @@ try {
 } catch {
 	// Storage blocked: stay dark.
 }
-
-// Dev only: setTheme('light') / setTheme('dark') from the browser console,
-// until the theme toggle button exists.
-if (import.meta.env.DEV) {
-	Object.assign(window, { setTheme });
-}
