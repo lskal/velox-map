@@ -49,14 +49,5 @@ export function useOsmExtras(
 		[status, file, settings, cameras],
 	);
 
-	// Dev only: the joined counts, to compare with the file's counts (VXM-010 A4).
-	useEffect(() => {
-		if (import.meta.env.DEV && extras) {
-			console.info(
-				`OSM extras: ${Object.keys(extras.directions).length} directions, ${extras.sectionPaths.length} section paths`,
-			);
-		}
-	}, [extras]);
-
 	return extras;
 }

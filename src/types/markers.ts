@@ -40,14 +40,9 @@ export type CameraFeatureCollection = {
 	features: CameraFeature[];
 };
 
-// toCameraFeatures() result: the features + what the grouping found (VXM-007 R2).
+// toCameraFeatures() result: the map's features and where each camera's spot is.
 export type CameraFeaturesResult = {
 	features: CameraFeatureCollection;
-	cameras: number; // all cameras
-	spots: number; // markers after grouping
-	sharedSpots: number; // spots with more than one camera
-	mixedSpots: number; // of those, spots with different types
-	shared: { position: LngLat; ids: string[]; types: CameraType[] }[]; // spots with more than one camera
 	spotOf: Map<string, CameraSpot>; // any camera id → its spot
 };
 
