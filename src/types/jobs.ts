@@ -18,22 +18,38 @@ export interface JobStatus {
 	failedCheck?: JobCheck; // which check failed
 	missing?: string[]; // what's still missing (OSM: query + tile pairs)
 	counts?: Record<string, number>; // the numbers the checks used: new and previous
+	dropped?: DroppedRow[]; // rows the source sent that couldn't be used - the first 20 (VXM-014 D11)
 	blobWrites?: number; // Blob advanced operations this run, the status write included (VXM-014 D9)
 }
 
-// The checks a job runs before writing (VXM-012 R3, R6b): empty file, row count ≠ the
-// source's total, more than ±25 % change, duplicate ids, points outside the country.
-export type JobCheck = 'empty' | 'total' | 'change' | 'unique' | 'bounds';
+// The checks a job runs before writing (VXM-012 R3, R6b; VXM-014 D11): empty file, too
+// many dropped rows, row count ≠ the source's total, more than ±25 % change, duplicate
+// ids, points outside the country.
+export type JobCheck =
+	| 'empty'
+	| 'dropped'
+	| 'total'
+	| 'change'
+	| 'unique'
+	| 'bounds';
+
+// A row the source sent that can't be used, kept out of the file (VXM-014 D11): e.g.
+// Catalonia's coordinates that land outside Catalonia, or an exact duplicate line.
+export interface DroppedRow {
+	row: unknown; // as the source sent it
+	reason: string;
+}
 
 // What a run hands to writeStatus(): success with its counts, or why it failed.
 export type JobResult =
-	| { ok: true; counts?: Record<string, number> }
+	| { ok: true; counts?: Record<string, number>; dropped?: DroppedRow[] }
 	| {
 			ok: false;
 			error: string;
 			failedCheck?: JobCheck;
 			missing?: string[];
 			counts?: Record<string, number>;
+			dropped?: DroppedRow[];
 	  };
 
 // One try on one Overpass server.
@@ -109,7 +125,8 @@ export type SourceKey = 'fr';
 export interface SourceConfig {
 	country: CountryCode;
 	job: string; // the official job's name = its Blob file and status names (fr.json, status-fr.json)
-	boxes: Box[]; // where its points may lie, for the "inside" check
+	boxes: Box[] | null; // where its points may lie, for the "inside" check; null = no coordinates (Italy)
+	maxDropped?: number; // the share of dropped rows still accepted (0.1 = 10 %); none = any dropped row fails
 	served: boolean; // the app reads its files through /data/ (the official one, the OSM extras)
 	alertDays: number; // the job alert fires after this many days without a success
 	osm?: SourceOsm; // the OSM job, when the source has one
@@ -137,8 +154,9 @@ export interface JobAlert {
 export interface OfficialFetch {
 	source: DataSource;
 	dataAsOf: string; // the source's own date
-	total: number; // rows the source says it has
+	total: number | null; // rows the source says it has; null = it doesn't say
 	rows: unknown[];
+	dropped?: DroppedRow[]; // rows that can't be used, kept out of the file (D11)
 }
 
 // A source's extra OSM file, built from the merged answers (VXM-014 D3) - France: the
@@ -148,7 +166,8 @@ export type OsmExtrasBuilder = (
 	generatedAt: string,
 ) => Promise<OsmExtrasFile>;
 
-// The part of a source's row the checks need (VXM-014 R12).
+// The part of a source's row the checks need (VXM-014 R12). lat / lng are NaN for a
+// source without coordinates (boxes: null).
 export interface RowView {
 	id: string;
 	lat: number;

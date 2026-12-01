@@ -25,7 +25,7 @@ export interface ReadyFile<Row> {
 	source: DataSource;
 	fetchedAt: string; // when the job fetched it (ISO)
 	dataAsOf: string; // the source's own date
-	total: number; // rows the source says it has
+	total: number | null; // rows the source says it has; null = it doesn't say (VXM-014 D11)
 	rows: Row[];
 }
 

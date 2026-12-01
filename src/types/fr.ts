@@ -55,7 +55,6 @@ export interface FRSource {
 export interface FetchFRResult {
 	dataAsOf: string;
 	fetchedAt?: string; // when the job wrote the ready file (loadFR only)
-	total: number; // rows the API says the file has
 	rowsFetched: number; // rows that actually arrived
 	cameras: Camera[];
 	skipped: SkippedFR[];

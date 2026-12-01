@@ -138,9 +138,8 @@ export async function fetchFRSource(): Promise<FRSource> {
 // Rows → cameras, keeping the rows that couldn't be used and why.
 export function toFRResult({
 	dataAsOf,
-	total,
 	rows,
-}: Pick<FRSource, 'dataAsOf' | 'total' | 'rows'>): FetchFRResult {
+}: Pick<FRSource, 'dataAsOf' | 'rows'>): FetchFRResult {
 	const cameras: Camera[] = [];
 	const skipped: SkippedFR[] = [];
 	for (const row of rows) {
@@ -151,7 +150,7 @@ export function toFRResult({
 			cameras.push(result);
 		}
 	}
-	return { dataAsOf, total, rowsFetched: rows.length, cameras, skipped };
+	return { dataAsOf, rowsFetched: rows.length, cameras, skipped };
 }
 
 // The app's way in (VXM-012 R7): only the ready file at /data/fr.json - served from the

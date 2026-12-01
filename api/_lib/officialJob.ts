@@ -1,6 +1,7 @@
 import type { ReadyFile } from '../../src/types/data';
 import type {
 	Box,
+	DroppedRow,
 	JobCheckFailure,
 	RowView,
 	SourceKey,
@@ -19,6 +20,8 @@ import { writeStatus } from './status.js';
 
 // Left out when comparing with the current file: it changes on every run.
 const IGNORE = ['fetchedAt'];
+// How many dropped rows the status lists (the count covers all of them).
+const DROPPED_LISTED = 20;
 
 // The rows sorted by id, so the file's order is always the same and an unchanged source
 // compares as unchanged (VXM-013 D1). The app doesn't use the order.
@@ -28,22 +31,32 @@ const sortById = (rows: unknown[], view: (row: unknown) => RowView) =>
 		.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))
 		.map(({ row }) => row);
 
-// The checks, in order; the first one that fails stops the run.
+// The checks, in order; the first one that fails stops the run. A source without a total
+// skips "total", one without coordinates (boxes: null) skips "bounds" (VXM-014 D11).
 const checkRows = (
 	file: ReadyFile<unknown>,
+	dropped: DroppedRow[],
+	maxDropped: number,
 	currentRows: number | null,
 	accept: boolean,
 	view: (row: unknown) => RowView,
-	boxes: Box[],
+	boxes: Box[] | null,
 ): JobCheckFailure | null => {
 	const { rows, total } = file;
 	if (rows.length === 0) {
 		return { check: 'empty', error: 'the source returned no rows' };
 	}
-	if (rows.length !== total) {
+	const sent = rows.length + dropped.length;
+	if (dropped.length / sent > maxDropped) {
+		return {
+			check: 'dropped',
+			error: `${dropped.length} of ${sent} rows can't be used - more than ${Math.round(maxDropped * 100)} %`,
+		};
+	}
+	if (total !== null && sent !== total) {
 		return {
 			check: 'total',
-			error: `${rows.length} rows arrived, the source says ${total}`,
+			error: `${sent} rows arrived, the source says ${total}`,
 		};
 	}
 	if (!accept && !withinChange(rows.length, currentRows)) {
@@ -60,7 +73,7 @@ const checkRows = (
 		const { id, lat, lng } = view(row);
 		if (seen.has(id)) duplicates.push(id);
 		seen.add(id);
-		if (!insideAny(lat, lng, boxes)) outside.push(id);
+		if (boxes && !insideAny(lat, lng, boxes)) outside.push(id);
 	}
 	if (duplicates.length > 0) {
 		return {
@@ -84,12 +97,14 @@ export async function runOfficialJob(
 	accept: boolean,
 ): Promise<Response> {
 	const writesAtStart = blobWrites();
-	const { job, boxes } = SOURCES[source];
+	const { job, boxes, maxDropped = 0 } = SOURCES[source];
 	const view = ROW_VIEW[source];
 
 	let file: ReadyFile<unknown>;
+	let dropped: DroppedRow[];
 	try {
 		const fetched = await OFFICIAL_FETCH[source]();
+		dropped = fetched.dropped ?? [];
 		file = {
 			source: fetched.source,
 			fetchedAt: new Date().toISOString(),
@@ -111,12 +126,18 @@ export async function runOfficialJob(
 	const current = await readCurrent<ReadyFile<unknown>>(job);
 	const counts = {
 		rows: file.rows.length,
-		total: file.total,
+		...(file.total !== null && { total: file.total }),
+		...(dropped.length > 0 && { dropped: dropped.length }),
 		...(current && { currentRows: current.rows.length }),
 	};
+	// The dropped rows in the status: the first ones, each with its reason
+	const listed =
+		dropped.length > 0 ? { dropped: dropped.slice(0, DROPPED_LISTED) } : {};
 
 	const failure = checkRows(
 		file,
+		dropped,
+		maxDropped,
 		current?.rows.length ?? null,
 		accept,
 		view,
@@ -130,6 +151,7 @@ export async function runOfficialJob(
 				error: failure.error,
 				failedCheck: failure.check,
 				counts,
+				...listed,
 			},
 			writesAtStart,
 		);
@@ -137,7 +159,11 @@ export async function runOfficialJob(
 	}
 
 	const published = await publish(job, file, current, IGNORE);
-	const status = await writeStatus(job, { ok: true, counts }, writesAtStart);
+	const status = await writeStatus(
+		job,
+		{ ok: true, counts, ...listed },
+		writesAtStart,
+	);
 	return Response.json({
 		...status,
 		published,
