@@ -1,4 +1,3 @@
-import type { RawFR } from '../../src/types/fr';
 import type {
 	Box,
 	JobCheckFailure,
@@ -8,6 +7,8 @@ import type {
 	OsmQuery,
 	OsmRequestLog,
 	PublishResult,
+	SourceKey,
+	SourceOsm,
 } from '../../src/types/jobs';
 import type {
 	OsmExtrasFile,
@@ -17,109 +18,89 @@ import type {
 	OverpassNode,
 	OverpassWay,
 } from '../../src/types/osm';
-import type { ReadyFile } from '../../src/types/data';
-import { isAuthorized } from '../_lib/auth.js';
+import type { CountryCode } from '../../src/types/map';
 import {
 	blobPath,
+	blobWrites,
 	deleteFile,
 	jobEnv,
 	readJson,
 	writeJson,
-} from '../_lib/blob.js';
-import { deadline, sleep } from '../_lib/budget.js';
+} from './blob.js';
+import { deadline, sleep } from './budget.js';
+import { currentPath, publish, readCurrent, withinChange } from './checks.js';
 import {
-	currentPath,
-	publish,
-	readCurrent,
-	withinChange,
-} from '../_lib/checks.js';
-import {
-	GRID,
 	OSM_FRESH_HOURS,
 	OSM_PARTIAL_DAYS,
 	PAUSE_MS,
 	RUN_BUDGET_MS,
-} from '../_lib/config.js';
-import { askOverpass } from '../_lib/overpass.js';
-import { writeStatus } from '../_lib/status.js';
-import { COUNTRY_OSM } from '../../src/config/osm.js';
-import { toFRResult } from '../../src/lib/fetchers/fr.js';
-import { matchCameraDirections } from '../../src/lib/osm/matchCameras.js';
-import { matchSectionPaths } from '../../src/lib/osm/sectionPath.js';
+} from './config.js';
+import { OSM_EXTRAS } from './fetchers.js';
+import { askOverpass } from './overpass.js';
+import { SOURCES } from './sources.js';
+import { writeStatus } from './status.js';
 
-// VXM-012 T5 (D6; R6, R6b, R6c) - the French OSM job. Runs every 20 minutes from 03:00 to
-// 05:00 on Tuesday and Thursday nights (vercel.json → schedules). Small requests: four
-// queries x 9 tiles, each tile limited to France by an area filter. The answers stay in
-// memory; only a run that can't finish writes them to one partial file
-// (work/osm-fr/partial.json, VXM-013 R2), and the next run asks only what's missing. When
-// all 36 are there: merge → the VXM-010 matching → ±25 % checks → osm-fr.json (what the
-// app reads) + osm-fr-more.json (red light and roads, collected for the card ticket, not
-// served yet), each copied only when its data changed (R1). A log only when the run
-// wasn't clean (R3). A run that finds a file younger than 12 hours stops.
-// ?accept=1 skips the ±25 % checks; ?force=1 runs even when the file is fresh. Both need
-// the secret, like every run.
-
-const COUNTRY = 'FR';
-const JOB = 'osm-fr';
-const MORE = 'osm-fr-more';
-const settings = COUNTRY_OSM[COUNTRY]!;
+// The OSM job, shared by every source with one (VXM-014 D4; from VXM-012 T5's French
+// job). Runs every 20 minutes in its night slot (vercel.json → schedules). Small
+// requests: the source's queries x its tiles, each tile limited to the country by an area
+// filter. The answers stay in memory; only a run that can't finish writes them to one
+// partial file (work/<job>/partial.json, VXM-013 R2), and the next run asks only what's
+// missing. When all are there: merge → the source's extras, if it has any (France: the
+// VXM-010 matching → osm-fr.json, what the app reads) → ±25 % checks → <job>-more.json
+// (cameras with their tags and road, red light - collected, not served yet), each file
+// copied only when its data changed (R1). A log only when the run wasn't clean (R3). A run
+// that finds the -more file younger than 12 hours stops. Every status records its Blob
+// writes (D9). The route api/cron/osm/[source].ts calls it.
 
 // Left out when comparing with the current files: it changes on every run (VXM-013 R1).
 const IGNORE = ['generatedAt'];
 
-// The area filter: only what lies inside the country (T1: the box alone reached into
-// Spain, Switzerland, Italy, Belgium and Germany).
-const AREA = `area["ISO3166-1"="${COUNTRY}"][admin_level=2]->.country;`;
+// The area filter: only what lies inside the country (VXM-012 T1: the box alone reached
+// into the neighbours).
+const area = (country: CountryCode) =>
+	`area["ISO3166-1"="${country}"][admin_level=2]->.country;`;
 
-const QUERIES: Record<OsmQuery, (box: string, t: number) => string> = {
+const QUERIES: Record<
+	OsmQuery,
+	(filter: string, box: string, t: number) => string
+> = {
 	// VXM-010's query: speed cameras with a direction, + the road for forward / backward
-	directions: (box, t) => `[out:json][timeout:${t}];
-${AREA}
+	directions: (filter, box, t) => `[out:json][timeout:${t}];
+${filter}
 node["highway"="speed_camera"]["direction"](${box})(area.country)->.cams;
 .cams out body;
 node.cams["direction"~"forward|backward",i]->.relative;
 way(bn.relative)["highway"];
 out geom;`,
 	// VXM-010's query: average-speed sections with their members
-	sections: (box, t) => `[out:json][timeout:${t}];
-${AREA}
+	sections: (filter, box, t) => `[out:json][timeout:${t}];
+${filter}
 rel["enforcement"="average_speed"](${box})(area.country);
 out geom;`,
 	// Red-light cameras, as relations (their centre) or as tagged nodes
-	redLight: (box, t) => `[out:json][timeout:${t}];
-${AREA}
+	redLight: (filter, box, t) => `[out:json][timeout:${t}];
+${filter}
 (
   rel["enforcement"="traffic_signals"](${box})(area.country);
   node["enforcement"="traffic_signals"](${box})(area.country);
 );
 out tags center;`,
 	// Every speed camera and the road it sits on: tags and node list, no geometry
-	roads: (box, t) => `[out:json][timeout:${t}];
-${AREA}
+	roads: (filter, box, t) => `[out:json][timeout:${t}];
+${filter}
 node["highway"="speed_camera"](${box})(area.country)->.cams;
 .cams out body;
 way(bn.cams)["highway"];
 out body;`,
 };
-const QUERY_NAMES = Object.keys(QUERIES) as OsmQuery[];
 
-// The tags worth keeping in osm-fr-more.json (T1: which ones are filled).
-const CAMERA_TAGS = ['maxspeed', 'maxspeed:hgv', 'direction', 'camera:type'];
-const ROAD_TAGS = [
-	'name',
-	'ref',
-	'lanes',
-	'maxspeed',
-	'maxspeed:hgv',
-	'tunnel',
-];
-
-const tiles = ([south, west, north, east]: Box): Box[] => {
-	const height = (north - south) / GRID;
-	const width = (east - west) / GRID;
+// The box cut into grid x grid tiles (VXM-012 D6).
+const tiles = ([south, west, north, east]: Box, grid: number): Box[] => {
+	const height = (north - south) / grid;
+	const width = (east - west) / grid;
 	const result: Box[] = [];
-	for (let row = 0; row < GRID; row++) {
-		for (let column = 0; column < GRID; column++) {
+	for (let row = 0; row < grid; row++) {
+		for (let column = 0; column < grid; column++) {
 			result.push([
 				south + row * height,
 				west + column * width,
@@ -133,7 +114,7 @@ const tiles = ([south, west, north, east]: Box): Box[] => {
 
 // --- The answers collected for the next file ---
 
-const partialPath = () => blobPath(`work/${JOB}/partial.json`);
+const partialPath = (job: string) => blobPath(`work/${job}/partial.json`);
 
 // An answer counts for the next file when it's newer than the current file and not
 // older than OSM_PARTIAL_DAYS. So a new file makes all of them old at once.
@@ -164,6 +145,8 @@ const buildMore = (
 	redLight: OverpassElement[],
 	roads: OverpassElement[],
 	generatedAt: string,
+	osm: SourceOsm,
+	country: CountryCode,
 ): OsmMoreFile => {
 	const cameras = roads.filter(
 		(element): element is OverpassNode => element.type === 'node',
@@ -174,7 +157,8 @@ const buildMore = (
 	const roadOf = new Map<number, OsmTags>();
 	for (const way of ways) {
 		for (const node of way.nodes ?? []) {
-			if (!roadOf.has(node)) roadOf.set(node, pick(way.tags, ROAD_TAGS));
+			if (!roadOf.has(node))
+				roadOf.set(node, pick(way.tags, osm.roadTags));
 		}
 	}
 	const redLightItems = redLight.flatMap(element => {
@@ -196,14 +180,14 @@ const buildMore = (
 		id: camera.id,
 		lat: camera.lat,
 		lon: camera.lon,
-		tags: pick(camera.tags, CAMERA_TAGS),
+		tags: pick(camera.tags, osm.cameraTags),
 		...(roadOf.has(camera.id) && { road: roadOf.get(camera.id) }),
 	}));
 	return {
 		source: '© OpenStreetMap contributors',
 		licence: 'ODbL 1.0',
 		generatedAt,
-		country: COUNTRY,
+		country,
 		counts: {
 			redLight: redLightItems.length,
 			cameras: cameraItems.length,
@@ -216,22 +200,26 @@ const buildMore = (
 
 // The ±25 % checks (R6b), on the numbers users see and the ones collected.
 const changeCheck = (
-	extras: OsmExtrasFile,
+	extras: OsmExtrasFile | null,
 	more: OsmMoreFile,
 	current: OsmExtrasFile | null,
 	currentMore: OsmMoreFile | null,
 ): JobCheckFailure | null => {
 	const pairs: [string, number, number | null][] = [
-		[
-			'directions',
-			extras.counts.cameras.withDirection,
-			current?.counts.cameras.withDirection ?? null,
-		],
-		[
-			'section paths',
-			extras.counts.sections.withPath,
-			current?.counts.sections.withPath ?? null,
-		],
+		...(extras
+			? ([
+					[
+						'directions',
+						extras.counts.cameras.withDirection,
+						current?.counts.cameras.withDirection ?? null,
+					],
+					[
+						'section paths',
+						extras.counts.sections.withPath,
+						current?.counts.sections.withPath ?? null,
+					],
+				] as [string, number, number | null][])
+			: []),
 		[
 			'red-light cameras',
 			more.counts.redLight,
@@ -254,16 +242,22 @@ const changeCheck = (
 	return null;
 };
 
-export async function GET(request: Request): Promise<Response> {
-	if (!isAuthorized(request)) {
-		return new Response('Unauthorized', { status: 401 });
-	}
-	const params = new URL(request.url).searchParams;
-	const accept = params.get('accept') === '1';
-	const force = params.get('force') === '1';
+// One run for one source with an OSM job. accept: ?accept=1 skips the ±25 % checks;
+// force: ?force=1 runs even when the file is fresh.
+export async function runOsmJob(
+	source: SourceKey,
+	accept: boolean,
+	force: boolean,
+): Promise<Response> {
+	const writesAtStart = blobWrites();
+	const { country } = SOURCES[source];
+	const osm = SOURCES[source].osm!; // the route lets only sources with one through
+	const { job: JOB, moreJob: MORE } = osm;
+	const buildExtras = OSM_EXTRAS[source];
 
-	// Fresh enough (an earlier run tonight wrote it) → nothing to do, no log, no status
-	const own = await readJson<OsmExtrasFile>(currentPath(JOB));
+	// Fresh enough (an earlier run tonight wrote it) → nothing to do, no log, no status.
+	// The -more file: every source writes it, in the same run as its extras file.
+	const own = await readJson<OsmMoreFile>(currentPath(MORE));
 	const ownTime = own ? Date.parse(own.generatedAt) : 0;
 	if (!force && Date.now() - ownTime < OSM_FRESH_HOURS * 3_600_000) {
 		return Response.json({
@@ -275,8 +269,8 @@ export async function GET(request: Request): Promise<Response> {
 
 	const started = Date.now();
 	const { timeLeft } = deadline(RUN_BUDGET_MS);
-	const boxes = tiles(settings.overpassBox);
-	const pairs = QUERY_NAMES.flatMap(query =>
+	const boxes = tiles(osm.box, osm.grid);
+	const pairs = osm.queries.flatMap(query =>
 		boxes.map((_, index) => ({ query, tile: index + 1 })),
 	);
 	const log: OsmJobLog = {
@@ -295,7 +289,7 @@ export async function GET(request: Request): Promise<Response> {
 	try {
 		// The answers an earlier run couldn't finish with: one file, read once (D3)
 		const answers = new Map<string, OsmPartialAnswer>();
-		const partial = await readJson<OsmPartialFile>(partialPath());
+		const partial = await readJson<OsmPartialFile>(partialPath(JOB));
 		for (const [key, saved] of Object.entries(partial?.answers ?? {})) {
 			if (stillValid(saved, ownTime)) answers.set(key, saved);
 		}
@@ -310,7 +304,7 @@ export async function GET(request: Request): Promise<Response> {
 				.map(value => value.toFixed(4))
 				.join(',');
 			const { answer, attempts } = await askOverpass(
-				seconds => QUERIES[query](box, seconds),
+				seconds => QUERIES[query](area(country), box, seconds),
 				timeLeft,
 			);
 			if (attempts.length === 0) break; // out of time before asking
@@ -329,21 +323,25 @@ export async function GET(request: Request): Promise<Response> {
 		if (answers.size < pairs.length) {
 			// Can't finish: keep what's there for the next run (only when something new came in)
 			if (asked > 0) {
-				await writeJson(partialPath(), {
+				await writeJson(partialPath(JOB), {
 					answers: Object.fromEntries(answers),
 				} satisfies OsmPartialFile);
 			}
 			const missing = pairs
 				.filter(({ query, tile }) => !answers.has(`${query}-${tile}`))
 				.map(({ query, tile }) => `${query} ${tile}`);
-			await writeStatus(JOB, {
-				ok: false,
-				error: `${missing.length} of ${pairs.length} requests still missing - the next run goes on`,
-				missing,
-			});
+			await writeStatus(
+				JOB,
+				{
+					ok: false,
+					error: `${missing.length} of ${pairs.length} requests still missing - the next run goes on`,
+					missing,
+				},
+				writesAtStart,
+			);
 		} else {
 			// All there: the partial file isn't needed any more
-			if (partial) await deleteFile(partialPath()).catch(() => {});
+			if (partial) await deleteFile(partialPath(JOB)).catch(() => {});
 
 			// Merge each query's tiles (an element on two tiles counts once)
 			const merged = (query: OsmQuery) => {
@@ -357,44 +355,28 @@ export async function GET(request: Request): Promise<Response> {
 				return [...seen.values()];
 			};
 
-			const official = await readCurrent<ReadyFile<RawFR>>('fr');
-			if (!official)
-				throw new Error('fr.json not found - the French job writes it');
-			const cameras = toFRResult(official).cameras;
-			const cameraMatch = matchCameraDirections(
-				cameras,
-				merged('directions'),
-				settings,
-			);
-			const sectionMatch = matchSectionPaths(
-				cameras,
-				merged('sections'),
-				settings,
-			);
+			// The source's extras (France: the VXM-010 matching), if it has any
 			const generatedAt = new Date().toISOString();
-			const extras: OsmExtrasFile = {
-				source: '© OpenStreetMap contributors',
-				licence: 'ODbL 1.0',
-				generatedAt,
-				country: COUNTRY,
-				counts: {
-					cameras: cameraMatch.counts,
-					sections: sectionMatch.counts,
-				},
-				directions: cameraMatch.directions,
-				sections: sectionMatch.sections,
-			};
+			const extras = buildExtras
+				? await buildExtras(merged, generatedAt)
+				: null;
 			const more = buildMore(
 				merged('redLight'),
 				merged('roads'),
 				generatedAt,
+				osm,
+				country,
 			);
 
-			const current = await readCurrent<OsmExtrasFile>(JOB);
+			const current = extras
+				? await readCurrent<OsmExtrasFile>(JOB)
+				: null;
 			const currentMore = await readCurrent<OsmMoreFile>(MORE);
 			const counts = {
-				directions: extras.counts.cameras.withDirection,
-				sectionPaths: extras.counts.sections.withPath,
+				...(extras && {
+					directions: extras.counts.cameras.withDirection,
+					sectionPaths: extras.counts.sections.withPath,
+				}),
 				redLight: more.counts.redLight,
 				cameras: more.counts.cameras,
 				camerasWithRoad: more.counts.camerasWithRoad,
@@ -403,21 +385,22 @@ export async function GET(request: Request): Promise<Response> {
 				? null
 				: changeCheck(extras, more, current, currentMore);
 			if (failure) {
-				await writeStatus(JOB, {
-					ok: false,
-					error: failure.error,
-					failedCheck: failure.check,
-					counts,
-				});
+				await writeStatus(
+					JOB,
+					{
+						ok: false,
+						error: failure.error,
+						failedCheck: failure.check,
+						counts,
+					},
+					writesAtStart,
+				);
 				log.result = 'check failed';
 				httpStatus = 422;
 			} else {
-				const extrasResult = await publish(
-					JOB,
-					extras,
-					current,
-					IGNORE,
-				);
+				const extrasResult = extras
+					? await publish(JOB, extras, current, IGNORE)
+					: 'unchanged';
 				const moreResult = await publish(
 					MORE,
 					more,
@@ -428,7 +411,7 @@ export async function GET(request: Request): Promise<Response> {
 					extrasResult === 'changed' || moreResult === 'changed'
 						? 'changed'
 						: 'unchanged';
-				await writeStatus(JOB, { ok: true, counts });
+				await writeStatus(JOB, { ok: true, counts }, writesAtStart);
 				log.result = 'written';
 				log.published = published;
 				httpStatus = 200;
@@ -438,7 +421,11 @@ export async function GET(request: Request): Promise<Response> {
 		log.error = error instanceof Error ? error.message : String(error);
 		log.result = 'error';
 		httpStatus = 500;
-		await writeStatus(JOB, { ok: false, error: log.error }).catch(() => {});
+		await writeStatus(
+			JOB,
+			{ ok: false, error: log.error },
+			writesAtStart,
+		).catch(() => {});
 	}
 
 	log.finishedAt = new Date().toISOString();
