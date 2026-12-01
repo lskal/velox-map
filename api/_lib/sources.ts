@@ -50,6 +50,14 @@ export const SOURCES: Record<SourceKey, SourceConfig> = {
 			alertDays: 6,
 		},
 	},
+	no: {
+		country: 'NO',
+		job: 'no',
+		served: false, // collected only until the app reads it (VXM-022)
+		alertDays: 3,
+		// One generous box around mainland Norway, like France's (VXM-014 D14)
+		boxes: [[57.8, 4.4, 71.3, 31.3]],
+	},
 	se: {
 		country: 'SE',
 		job: 'se',

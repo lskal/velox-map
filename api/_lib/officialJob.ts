@@ -18,8 +18,10 @@ import { writeStatus } from './status.js';
 // changed (VXM-013 R1). Every run writes data/status-<job>.json, success or not, with its
 // Blob writes (D9). The route api/cron/official/[source].ts calls it.
 
-// Left out when comparing with the current file: it changes on every run.
-const IGNORE = ['fetchedAt'];
+// Left out when comparing with the current file: the fetch time changes on every run, and
+// so does dataAsOf for a source with no date of its own (Norway, Italy, Poland - D12).
+// Same rows = unchanged: the current file is still rewritten with both dates.
+const IGNORE = ['fetchedAt', 'dataAsOf'];
 // How many dropped rows the status lists (the count covers all of them).
 const DROPPED_LISTED = 20;
 

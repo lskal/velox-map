@@ -15,11 +15,11 @@ export function toNumber(value: unknown): number {
 	return typeof value === 'number' ? value : parseFloat(String(value ?? ''));
 }
 
-// The numbers of a WKT point: "POINT (13.01 56.70)" → [13.01, 56.7]. The order is the
-// source's own (Sweden lng lat, Norway lat lng); no parentheses → [].
+// The numbers of a WKT geometry, in order: "POINT (13.01 56.70)" → [13.01, 56.7]; for a
+// (MULTI)LINESTRING the first point's come first. The order is the source's own (Sweden
+// lng lat, Norway lat lng); no numbers → [].
 export function wktNumbers(wkt: unknown): number[] {
-	const inside = /\(([^)]*)\)/.exec(String(wkt ?? ''))?.[1];
-	return inside ? inside.trim().split(/\s+/).map(Number) : [];
+	return (String(wkt ?? '').match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
 }
 
 // A request that came back with an error status. 4xx = our request is wrong, don't retry.

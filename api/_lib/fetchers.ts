@@ -1,5 +1,6 @@
 import type { ReadyFile } from '../../src/types/data';
 import type { RawFR, TrimmedFR } from '../../src/types/fr';
+import type { RawNO } from '../../src/types/no';
 import type { RawSE } from '../../src/types/se';
 import type {
 	OfficialFetch,
@@ -13,6 +14,7 @@ import {
 	fetchFRSource,
 	toFRResult,
 } from '../../src/lib/fetchers/fr.js';
+import { fetchNOSource, NO_SOURCE } from '../../src/lib/fetchers/no.js';
 import { fetchSESource, SE_SOURCE } from '../../src/lib/fetchers/se.js';
 import {
 	toNumber,
@@ -41,6 +43,13 @@ export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 		const { dataAsOf, rows } = await fetchSESource(key);
 		return { source: SE_SOURCE, dataAsOf, total: null, rows };
 	},
+	// Cameras + sections; no date and no total in the answer (D12)
+	no: async () => ({
+		source: NO_SOURCE,
+		dataAsOf: new Date().toISOString(),
+		total: null,
+		rows: await fetchNOSource(),
+	}),
 };
 
 // Read from one row what the checks need: its id and position (VXM-014 R12).
@@ -59,6 +68,12 @@ export const ROW_VIEW: Record<SourceKey, (row: unknown) => RowView> = {
 		const { Id, Geometry } = row as RawSE;
 		const [lng = NaN, lat = NaN] = wktNumbers(Geometry?.WGS84);
 		return { id: String(Id ?? ''), lat, lng };
+	},
+	// The object id; WKT is lat FIRST, a section's position is its line's first point
+	no: row => {
+		const { id, geometri } = row as RawNO;
+		const [lat = NaN, lng = NaN] = wktNumbers(geometri?.wkt);
+		return { id: String(id ?? ''), lat, lng };
 	},
 };
 
