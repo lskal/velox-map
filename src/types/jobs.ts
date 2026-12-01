@@ -110,6 +110,8 @@ export interface SourceConfig {
 	country: CountryCode;
 	job: string; // the official job's name = its Blob file and status names (fr.json, status-fr.json)
 	boxes: Box[]; // where its points may lie, for the "inside" check
+	served: boolean; // the app reads its files through /data/ (the official one, the OSM extras)
+	alertDays: number; // the job alert fires after this many days without a success
 	osm?: SourceOsm; // the OSM job, when the source has one
 }
 
@@ -121,6 +123,13 @@ export interface SourceOsm {
 	queries: OsmQuery[];
 	cameraTags: string[]; // the camera tags kept in the -more file
 	roadTags: string[]; // the road tags kept in the -more file
+	alertDays: number; // the job alert fires after this many days without a success
+}
+
+// One job the alert workflow checks (VXM-014 D6): /data/jobs.json lists them all.
+export interface JobAlert {
+	name: string; // its status file: /data/status-<name>.json
+	maxDays: number;
 }
 
 // What a source's fetch hands to the official job (VXM-014 D3). The rows stay the

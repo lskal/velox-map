@@ -35,14 +35,6 @@ export const USER_AGENT = 'velox-map (+https://github.com/lskal/velox-map)';
 // A Vercel run lasts at most 300 s on Hobby (vercel.json → maxDuration). No new request
 // starts after RUN_BUDGET_MS; the rest is left for matching and writing to Blob.
 export const RUN_BUDGET_MS = 280_000;
-// Files the /data/ function serves (VXM-012 D3): only these names, never the previous,
-// partial or log files. The status files are served for the alert workflow (D9).
-export const SERVED_FILES = [
-	'fr.json',
-	'osm-fr.json',
-	'status-fr.json',
-	'status-osm-fr.json',
-];
 // How long Vercel's CDN keeps a served file: Blob is read about once an hour per file,
 // not once per visitor. The data changes daily (official) or weekly (OSM).
 export const SERVED_CACHE_SECONDS = 3600;
