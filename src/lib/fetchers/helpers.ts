@@ -36,6 +36,17 @@ const RETRY_WAITS_MS = [2_000, 5_000]; // plan.md → Data flow: up to 2 retries
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+// Node's "fetch failed" hides the real reason in error.cause (a timeout on connect, a
+// refused or reset connection, DNS…): put its code in the message, so the status says it.
+const withCause = (error: unknown, url: string): unknown => {
+	if (!(error instanceof Error) || !(error.cause instanceof Error))
+		return error;
+	const cause = error.cause as Error & { code?: string };
+	return new Error(
+		`${error.message} (${cause.code ?? cause.message}) - ${url}`,
+	);
+};
+
 // A request + JSON with the retry rule of plan.md → Data flow (2026-11-13): a timeout, a
 // network error or a 5xx is tried again up to 2 times; a 4xx is not. Used by the app and
 // by the scheduled jobs (VXM-012).
@@ -65,7 +76,7 @@ export async function fetchJSON<T>(
 			const retryable =
 				!(error instanceof HttpError) || error.status >= 500;
 			const wait = RETRY_WAITS_MS[attempt];
-			if (!retryable || wait === undefined) throw error;
+			if (!retryable || wait === undefined) throw withCause(error, url);
 			const reason =
 				error instanceof HttpError
 					? error.status
