@@ -13,7 +13,7 @@ MapLibre + OpenFreeMap. Deployed on Vercel.
   `api/_lib/sources.ts` and its own code in `api/_lib/fetchers.ts` (a new source = an entry in both + a schedule line,
   never a copied job file). Run by **Vercel Schedules** (`vercel.json` → `schedules`; Cron Jobs are legacy), data in a
   **private** Vercel Blob store. Every job change works out its Blob writes first: all jobs together stay under 1,000
-  advanced operations a month (half of Hobby's limit; each status records its `blobWrites`). Secrets (`CRON_SECRET`, `OVERPASS_CH_KEY`) only as Vercel env vars - never in code, docs or `.env` files
+  advanced operations a month (half of Hobby's limit; each status records its `blobWrites`). Secrets (`CRON_SECRET`, `OVERPASS_CH_KEY`, `TRAFIKVERKET_API_KEY`) only as Vercel env vars - never in code, docs or `.env` files
   in the repo (`.env*` is ignored).
 - **Radix:** not used yet - the Switch is native (VXM-010). May come later for components
   (accessibility, uniformity); decide per component, don't add it on your own.

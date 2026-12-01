@@ -16,6 +16,12 @@
 			"timezone": "Europe/Rome",
 			"path": "/api/cron/osm/fr",
 			"requestMethod": "GET"
+		},
+		"se": {
+			"schedule": "13 5 * * *",
+			"timezone": "Europe/Rome",
+			"path": "/api/cron/official/se",
+			"requestMethod": "GET"
 		}
 	}
 }

@@ -1,5 +1,6 @@
 import type { ReadyFile } from '../../src/types/data';
 import type { RawFR, TrimmedFR } from '../../src/types/fr';
+import type { RawSE } from '../../src/types/se';
 import type {
 	OfficialFetch,
 	OsmExtrasBuilder,
@@ -12,7 +13,12 @@ import {
 	fetchFRSource,
 	toFRResult,
 } from '../../src/lib/fetchers/fr.js';
-import { toNumber, trimKeys } from '../../src/lib/fetchers/helpers.js';
+import { fetchSESource, SE_SOURCE } from '../../src/lib/fetchers/se.js';
+import {
+	toNumber,
+	trimKeys,
+	wktNumbers,
+} from '../../src/lib/fetchers/helpers.js';
 import { matchCameraDirections } from '../../src/lib/osm/matchCameras.js';
 import { matchSectionPaths } from '../../src/lib/osm/sectionPath.js';
 import { readCurrent } from './checks.js';
@@ -28,6 +34,13 @@ export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 		const { dataAsOf, total, rows } = await fetchFRSource();
 		return { source: FR_SOURCE, dataAsOf, total, rows };
 	},
+	// The key stays here, out of src/ (VXM-014 D16); no total in the answer
+	se: async () => {
+		const key = process.env.TRAFIKVERKET_API_KEY;
+		if (!key) throw new Error('TRAFIKVERKET_API_KEY is not set');
+		const { dataAsOf, rows } = await fetchSESource(key);
+		return { source: SE_SOURCE, dataAsOf, total: null, rows };
+	},
 };
 
 // Read from one row what the checks need: its id and position (VXM-014 R12).
@@ -41,6 +54,12 @@ export const ROW_VIEW: Record<SourceKey, (row: unknown) => RowView> = {
 			lng: toNumber(trimmed.Longitude),
 		};
 	},
+	// WGS84 is "POINT (lng lat)"; no geometry → NaN, which the "bounds" check reports
+	se: row => {
+		const { Id, Geometry } = row as RawSE;
+		const [lng = NaN, lat = NaN] = wktNumbers(Geometry?.WGS84);
+		return { id: String(Id ?? ''), lat, lng };
+	},
 };
 
 // A source's extra OSM file, when it has one (VXM-014 D3). France: its official cameras
@@ -49,7 +68,7 @@ export const ROW_VIEW: Record<SourceKey, (row: unknown) => RowView> = {
 export const OSM_EXTRAS: Partial<Record<SourceKey, OsmExtrasBuilder>> = {
 	fr: async (merged, generatedAt) => {
 		const { country, job } = SOURCES.fr;
-		const settings = COUNTRY_OSM[country]!;
+		const settings = COUNTRY_OSM.FR!;
 		const official = await readCurrent<ReadyFile<RawFR>>(job);
 		if (!official)
 			throw new Error(

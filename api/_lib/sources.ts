@@ -50,6 +50,14 @@ export const SOURCES: Record<SourceKey, SourceConfig> = {
 			alertDays: 6,
 		},
 	},
+	se: {
+		country: 'SE',
+		job: 'se',
+		served: false, // collected only until the app reads it (VXM-022)
+		alertDays: 3,
+		// One generous box around Sweden, like France's (VXM-014 D14)
+		boxes: [[54.9, 10.5, 69.5, 24.6]],
+	},
 };
 
 // Is this text one of the sources? (the job routes read the source from the URL)

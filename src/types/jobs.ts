@@ -1,5 +1,4 @@
 import type { DataSource } from '@/types/data';
-import type { CountryCode } from '@/types/map';
 import type { OsmExtrasFile, OverpassElement } from '@/types/osm';
 
 // Scheduled jobs (VXM-012): the status file every job writes (T2), the OSM job's log (T5).
@@ -118,12 +117,16 @@ export interface OsmPartialFile {
 
 // The jobs are keyed by source, not country (VXM-014 R3b): a country can have more than
 // one official source (Spain + Catalonia); a source belongs to one country.
-export type SourceKey = 'fr';
+export type SourceKey = 'fr' | 'se';
+
+// The countries the jobs fetch (VXM-014): more than the app shows (CountryCode, the
+// countries with a map) - each joins CountryCode when the app reads its data (VXM-022).
+export type SourceCountry = 'FR' | 'IT' | 'ES' | 'PL' | 'NO' | 'SE';
 
 // One source's settings for its jobs (VXM-014 D2): values only - the code that differs
 // per source is in api/_lib/fetchers.ts.
 export interface SourceConfig {
-	country: CountryCode;
+	country: SourceCountry;
 	job: string; // the official job's name = its Blob file and status names (fr.json, status-fr.json)
 	boxes: Box[] | null; // where its points may lie, for the "inside" check; null = no coordinates (Italy)
 	maxDropped?: number; // the share of dropped rows still accepted (0.1 = 10 %); none = any dropped row fails

@@ -15,6 +15,13 @@ export function toNumber(value: unknown): number {
 	return typeof value === 'number' ? value : parseFloat(String(value ?? ''));
 }
 
+// The numbers of a WKT point: "POINT (13.01 56.70)" → [13.01, 56.7]. The order is the
+// source's own (Sweden lng lat, Norway lat lng); no parentheses → [].
+export function wktNumbers(wkt: unknown): number[] {
+	const inside = /\(([^)]*)\)/.exec(String(wkt ?? ''))?.[1];
+	return inside ? inside.trim().split(/\s+/).map(Number) : [];
+}
+
 // A request that came back with an error status. 4xx = our request is wrong, don't retry.
 export class HttpError extends Error {
 	status: number;
