@@ -1,7 +1,6 @@
 {
 	"$schema": "https://openapi.vercel.sh/vercel.json",
 	"functions": {
-		"api/cron/*.ts": { "maxDuration": 300 },
 		"api/cron/*/*.ts": { "maxDuration": 300 }
 	},
 	"rewrites": [{ "source": "/data/:file", "destination": "/api/data/:file" }],
@@ -15,7 +14,7 @@
 		"osm-fr": {
 			"schedule": "*/20 3-4 * * 2,4",
 			"timezone": "Europe/Rome",
-			"path": "/api/cron/osm-fr",
+			"path": "/api/cron/osm/fr",
 			"requestMethod": "GET"
 		}
 	}

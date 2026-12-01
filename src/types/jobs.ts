@@ -1,6 +1,6 @@
 import type { DataSource } from '@/types/data';
 import type { CountryCode } from '@/types/map';
-import type { OverpassElement } from '@/types/osm';
+import type { OsmExtrasFile, OverpassElement } from '@/types/osm';
 
 // Scheduled jobs (VXM-012): the status file every job writes (T2), the OSM job's log (T5).
 
@@ -131,6 +131,13 @@ export interface OfficialFetch {
 	total: number; // rows the source says it has
 	rows: unknown[];
 }
+
+// A source's extra OSM file, built from the merged answers (VXM-014 D3) - France: the
+// VXM-010 matching → osm-fr.json, the file the app reads.
+export type OsmExtrasBuilder = (
+	merged: (query: OsmQuery) => OverpassElement[],
+	generatedAt: string,
+) => Promise<OsmExtrasFile>;
 
 // The part of a source's row the checks need (VXM-014 R12).
 export interface RowView {
