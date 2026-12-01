@@ -8,9 +8,12 @@ data (IT, FR, NO, SE, PL, ES).
 React + Vite + TypeScript, Node 24, SCSS modules (`src/styles/`), Prettier (tabs),
 MapLibre + OpenFreeMap. Deployed on Vercel.
 
-- **Scheduled jobs** (VXM-012): Vercel Functions in `api/` (`api/cron/<job>.ts`, shared pieces in `api/_lib/`),
-  run by **Vercel Schedules** (`vercel.json` → `schedules`; Cron Jobs are legacy), data in a **private** Vercel Blob
-  store. Secrets (`CRON_SECRET`, `OVERPASS_CH_KEY`) only as Vercel env vars - never in code, docs or `.env` files
+- **Scheduled jobs** (VXM-012, VXM-014): Vercel Functions in `api/`, keyed by **source** - one shared official job and
+  one OSM job (`api/cron/official/[source].ts`, `api/cron/osm/[source].ts`), each source's values in
+  `api/_lib/sources.ts` and its own code in `api/_lib/fetchers.ts` (a new source = an entry in both + a schedule line,
+  never a copied job file). Run by **Vercel Schedules** (`vercel.json` → `schedules`; Cron Jobs are legacy), data in a
+  **private** Vercel Blob store. Every job change works out its Blob writes first: all jobs together stay under 1,000
+  advanced operations a month (half of Hobby's limit; each status records its `blobWrites`). Secrets (`CRON_SECRET`, `OVERPASS_CH_KEY`) only as Vercel env vars - never in code, docs or `.env` files
   in the repo (`.env*` is ignored).
 - **Radix:** not used yet - the Switch is native (VXM-010). May come later for components
   (accessibility, uniformity); decide per component, don't add it on your own.
