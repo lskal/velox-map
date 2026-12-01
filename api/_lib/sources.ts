@@ -50,14 +50,6 @@ export const SOURCES: Record<SourceKey, SourceConfig> = {
 			alertDays: 6,
 		},
 	},
-	it: {
-		country: 'IT',
-		job: 'it',
-		served: false, // collected only until the app reads it (VXM-022)
-		alertDays: 3,
-		// Devices, not places: no coordinates, so no "inside" check (VXM-014 D11)
-		boxes: null,
-	},
 	no: {
 		country: 'NO',
 		job: 'no',

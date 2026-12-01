@@ -117,7 +117,7 @@ export interface OsmPartialFile {
 
 // The jobs are keyed by source, not country (VXM-014 R3b): a country can have more than
 // one official source (Spain + Catalonia); a source belongs to one country.
-export type SourceKey = 'fr' | 'it' | 'no' | 'se';
+export type SourceKey = 'fr' | 'no' | 'se';
 
 // The countries the jobs fetch (VXM-014): more than the app shows (CountryCode, the
 // countries with a map) - each joins CountryCode when the app reads its data (VXM-022).
