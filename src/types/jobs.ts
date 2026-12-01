@@ -18,6 +18,7 @@ export interface JobStatus {
 	failedCheck?: JobCheck; // which check failed
 	missing?: string[]; // what's still missing (OSM: query + tile pairs)
 	counts?: Record<string, number>; // the numbers the checks used: new and previous
+	blobWrites?: number; // Blob advanced operations this run, the status write included (VXM-014 D9)
 }
 
 // The checks a job runs before writing (VXM-012 R3, R6b): empty file, row count ≠ the

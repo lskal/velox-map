@@ -45,3 +45,8 @@ export const SOURCES: Record<SourceKey, SourceConfig> = {
 		},
 	},
 };
+
+// Is this text one of the sources? (the job routes read the source from the URL)
+export function isSourceKey(value: string): value is SourceKey {
+	return Object.hasOwn(SOURCES, value);
+}

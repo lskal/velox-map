@@ -32,6 +32,16 @@ export async function openFile(
 	return { stream: result.stream, contentType: result.blob.contentType };
 }
 
+// Blob advanced operations since this function instance started (VXM-014 D9): every put()
+// counts (del() is free). A job reads it at the start and the end of its run; two runs
+// sharing an instance at the same moment would mix their counts - the jobs run minutes
+// apart, so it doesn't happen.
+let writes = 0;
+
+export function blobWrites(): number {
+	return writes;
+}
+
 // Creates or replaces the file. A short cache time, so a new version shows within minutes.
 export async function writeJson(
 	pathname: string,
@@ -44,6 +54,7 @@ export async function writeJson(
 		contentType: 'application/json',
 		cacheControlMaxAge: 60,
 	});
+	writes++;
 }
 
 // Deletes the file (VXM-013 R2: the OSM job's partial file once a run finishes).
