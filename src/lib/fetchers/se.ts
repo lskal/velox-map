@@ -1,7 +1,11 @@
 // Value imports as relative .js paths: the official job loads this file on Vercel, which
 // doesn't resolve @/ (VXM-012 D12). Type imports keep @/.
 import type { DataSource } from '@/types/data';
-import type { RawSE, SESource, TrafikverketResponse } from '@/types/se';
+import type {
+	RawSE,
+	SESource,
+	TrafikverketResponse,
+} from '@/types/countries/se';
 import { fetchJSON } from './helpers.js';
 
 // Sweden - speed cameras from Trafikverket's Open API (data-sources.md → Sweden).

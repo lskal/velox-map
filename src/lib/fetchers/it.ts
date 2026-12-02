@@ -1,7 +1,7 @@
 // Value imports as relative .js paths: the official job loads this file on Vercel, which
 // doesn't resolve @/ (VXM-012 D12). Type imports keep @/.
 import type { DataSource } from '@/types/data';
-import type { ITSource, MITResponse } from '@/types/it';
+import type { ITSource, MITResponse } from '@/types/countries/it';
 import { fetchJSON } from './helpers.js';
 
 // Italy - the speed-enforcement devices registered with MIT (data-sources.md → Italy).

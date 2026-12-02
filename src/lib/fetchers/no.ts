@@ -1,7 +1,7 @@
 // Value imports as relative .js paths: the official job loads this file on Vercel, which
 // doesn't resolve @/ (VXM-012 D12). Type imports keep @/.
 import type { DataSource } from '@/types/data';
-import type { NVDBPage, RawNO } from '@/types/no';
+import type { NVDBPage, RawNO } from '@/types/countries/no';
 import { fetchJSON } from './helpers.js';
 
 // Norway - speed cameras and average-speed sections from NVDB (data-sources.md → Norway).

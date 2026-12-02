@@ -6,14 +6,13 @@ import { loadReadyFile } from '../data/readyFile.js';
 import type {
 	DataGouvDataset,
 	DataGouvResource,
-	FetchFRResult,
 	FRSource,
 	RawFR,
 	SkippedFR,
 	TabularPage,
 	TrimmedFR,
-} from '@/types/fr';
-import type { DataSource } from '@/types/data';
+} from '@/types/countries/fr';
+import type { CountryResult, DataSource } from '@/types/data';
 import { fetchJSON, toNumber, trimKeys } from './helpers.js';
 
 // France - fixed radars from data.gouv.fr (data-sources.md → France).
@@ -139,7 +138,7 @@ export async function fetchFRSource(): Promise<FRSource> {
 export function toFRResult({
 	dataAsOf,
 	rows,
-}: Pick<FRSource, 'dataAsOf' | 'rows'>): FetchFRResult {
+}: Pick<FRSource, 'dataAsOf' | 'rows'>): CountryResult<SkippedFR> {
 	const cameras: Camera[] = [];
 	const skipped: SkippedFR[] = [];
 	for (const row of rows) {
@@ -156,7 +155,7 @@ export function toFRResult({
 // The app's way in (VXM-012 R7): only the ready file at /data/fr.json - served from the
 // Blob store by the /data/ function, locally through the dev server's proxy. No live
 // fallback any more: the browser never calls data.gouv.fr. Missing file → the error card.
-export async function loadFR(): Promise<FetchFRResult> {
+export async function loadFR(): Promise<CountryResult<SkippedFR>> {
 	const file = await loadReadyFile<RawFR>(DATA_FILES.FR);
 	if (!file) {
 		throw new Error(`France: ready file not available (${DATA_FILES.FR})`);

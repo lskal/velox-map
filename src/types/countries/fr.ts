@@ -1,5 +1,3 @@
-import type { Camera } from '@/types/camera';
-
 // France source - data.gouv.fr (data-sources.md → France). Only the fields we read.
 
 // GET https://www.data.gouv.fr/api/1/datasets/liste-des-radars-fixes-en-france/
@@ -49,13 +47,4 @@ export interface FRSource {
 	dataAsOf: string; // its last_modified date
 	total: number; // rows the API says the file has
 	rows: RawFR[];
-}
-
-// What toFRResult() / loadFR() return (VXM-005 plan D6).
-export interface FetchFRResult {
-	dataAsOf: string;
-	fetchedAt?: string; // when the job wrote the ready file (loadFR only)
-	rowsFetched: number; // rows that actually arrived
-	cameras: Camera[];
-	skipped: SkippedFR[];
 }

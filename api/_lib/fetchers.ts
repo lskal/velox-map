@@ -1,8 +1,8 @@
 import type { ReadyFile } from '../../src/types/data';
-import type { RawFR, TrimmedFR } from '../../src/types/fr';
-import type { RawIT } from '../../src/types/it';
-import type { RawNO } from '../../src/types/no';
-import type { RawSE } from '../../src/types/se';
+import type { RawFR, TrimmedFR } from '../../src/types/countries/fr';
+import type { RawIT } from '../../src/types/countries/it';
+import type { RawNO } from '../../src/types/countries/no';
+import type { RawSE } from '../../src/types/countries/se';
 import type {
 	OfficialFetch,
 	OsmExtrasBuilder,

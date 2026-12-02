@@ -34,7 +34,7 @@ MapLibre + OpenFreeMap. Deployed on Vercel.
 - If the spec is unclear, ask - don't guess.
 - Simple over clever: smallest solution that works, no abstractions "for later".
 - TypeScript types and interfaces live in `src/types/` (one file per area; every component's props in
-  `props.ts`), exported from there - never inside components, lib files or jobs, even when only one file
+  `props.ts`; each source's raw rows in `src/types/countries/<source>.ts`), exported from there - never inside components, lib files or jobs, even when only one file
   uses them; including literal unions
   (`type ClusterLayer = 'clusters' | 'singles'`, not `string[]`). What can't move there (values, type
   guards) stays with its code.
@@ -43,7 +43,9 @@ MapLibre + OpenFreeMap. Deployed on Vercel.
   is used elsewhere. A plain `function` only when an arrow can't do it: called at the top of the file
   before it's defined, overloads, generators, or `this`.
 - Forward thinking: build pieces the next countries reuse. Per-country values go in `COUNTRY_*` entries
-  keyed by country code (`COUNTRY_MAP`, `COUNTRY_OSM`, `COUNTRY_CARD`); no file named after a country.
+  keyed by country code (`COUNTRY_MAP`, `COUNTRY_OSM`, `COUNTRY_CARD`); no file named after a country, except
+  each source's fetcher and raw types (`src/lib/fetchers/<source>.ts`, `src/types/countries/<source>.ts`). Shared
+  names stay generic (`CountryResult`, `useCountryData`) - a country's code only in what is that country's own.
   Country decisions: `velox-map-design/docs/countries.md`.
 - Keep main components (`App`) clean: no hooks there; state lives in the narrowest component that needs it.
 - Code a job in `api/` loads from `src/` imports its **values** with relative `.js` paths (`'../geo.js'`): Vercel
