@@ -1,5 +1,6 @@
 import type { ReadyFile } from '../../src/types/data';
 import type { RawFR, TrimmedFR } from '../../src/types/fr';
+import type { RawIT } from '../../src/types/it';
 import type { RawNO } from '../../src/types/no';
 import type { RawSE } from '../../src/types/se';
 import type {
@@ -14,6 +15,7 @@ import {
 	fetchFRSource,
 	toFRResult,
 } from '../../src/lib/fetchers/fr.js';
+import { fetchITSource, IT_SOURCE } from '../../src/lib/fetchers/it.js';
 import { fetchNOSource, NO_SOURCE } from '../../src/lib/fetchers/no.js';
 import { fetchSESource, SE_SOURCE } from '../../src/lib/fetchers/se.js';
 import {
@@ -43,6 +45,20 @@ export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 		const { dataAsOf, rows } = await fetchSESource(key);
 		return { source: SE_SOURCE, dataAsOf, total: null, rows };
 	},
+	// Through the Cloudflare relay (D18): one answer with its own count; no date (D12)
+	it: async () => {
+		const url = process.env.MIT_RELAY_URL;
+		const key = process.env.MIT_RELAY_KEY;
+		if (!url || !key)
+			throw new Error('MIT_RELAY_URL or MIT_RELAY_KEY is not set');
+		const { total, rows } = await fetchITSource(url, key);
+		return {
+			source: IT_SOURCE,
+			dataAsOf: new Date().toISOString(),
+			total,
+			rows,
+		};
+	},
 	// Cameras + sections; no date and no total in the answer (D12)
 	no: async () => ({
 		source: NO_SOURCE,
@@ -69,6 +85,8 @@ export const ROW_VIEW: Record<SourceKey, (row: unknown) => RowView> = {
 		const [lng = NaN, lat = NaN] = wktNumbers(Geometry?.WGS84);
 		return { id: String(Id ?? ''), lat, lng };
 	},
+	// No coordinates (boxes: null): only the id is checked
+	it: row => ({ id: String((row as RawIT).id ?? ''), lat: NaN, lng: NaN }),
 	// The object id; WKT is lat FIRST, a section's position is its line's first point
 	no: row => {
 		const { id, geometri } = row as RawNO;
