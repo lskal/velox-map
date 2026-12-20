@@ -23,6 +23,12 @@
 			"path": "/api/cron/official/it",
 			"requestMethod": "GET"
 		},
+		"es": {
+			"schedule": "41 4 * * *",
+			"timezone": "Europe/Rome",
+			"path": "/api/cron/official/es",
+			"requestMethod": "GET"
+		},
 		"no": {
 			"schedule": "7 5 * * *",
 			"timezone": "Europe/Rome",

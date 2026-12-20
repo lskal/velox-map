@@ -50,6 +50,18 @@ export const SOURCES: Record<SourceKey, SourceConfig> = {
 			alertDays: 6,
 		},
 	},
+	es: {
+		country: 'ES',
+		job: 'es',
+		served: false, // collected only until the app reads it (VXM-022)
+		alertDays: 3,
+		// Generous boxes like France's (VXM-014 D14): the peninsula + the Balearics, the
+		// Canaries. Ceuta and Melilla aren't in DGT's file
+		boxes: [
+			[35.8, -9.6, 44.0, 4.5],
+			[27.4, -18.4, 29.6, -13.2],
+		],
+	},
 	it: {
 		country: 'IT',
 		job: 'it',

@@ -1,4 +1,4 @@
-import type { FetchJSONOptions } from '@/types/data';
+import type { FetchOptions } from '@/types/data';
 
 // Helpers shared by the country fetchers (data-sources.md → Shared helpers).
 
@@ -47,13 +47,14 @@ const withCause = (error: unknown, url: string): unknown => {
 	);
 };
 
-// A request + JSON with the retry rule of plan.md → Data flow (2026-11-13): a timeout, a
-// network error or a 5xx is tried again up to 2 times; a 4xx is not. Used by the app and
-// by the scheduled jobs (VXM-012).
-export async function fetchJSON<T>(
+// A request with the retry rule of plan.md → Data flow (2026-11-13): a timeout, a network
+// error or a 5xx is tried again up to 2 times; a 4xx is not. read() takes the body (JSON or
+// text) inside the try, so a body cut off halfway is retried too.
+const fetchWithRetry = async <T>(
 	url: string,
-	options: FetchJSONOptions = {},
-): Promise<T> {
+	options: FetchOptions,
+	read: (response: Response) => Promise<T>,
+): Promise<T> => {
 	const { timeoutMs = TIMEOUT_MS, ...init } = options;
 	for (let attempt = 0; ; attempt++) {
 		// Our own timer, not AbortSignal.timeout(): that one doesn't keep Node running,
@@ -71,7 +72,7 @@ export async function fetchJSON<T>(
 					`${response.status} ${response.statusText} - ${url}`,
 				);
 			}
-			return (await response.json()) as T;
+			return await read(response);
 		} catch (error) {
 			const retryable =
 				!(error instanceof HttpError) || error.status >= 500;
@@ -91,4 +92,24 @@ export async function fetchJSON<T>(
 			clearTimeout(timer);
 		}
 	}
+};
+
+// JSON answers - used by the app and by the scheduled jobs (VXM-012).
+export function fetchJSON<T>(
+	url: string,
+	options: FetchOptions = {},
+): Promise<T> {
+	return fetchWithRetry(
+		url,
+		options,
+		response => response.json() as Promise<T>,
+	);
+}
+
+// Text answers - XML (Spain), an HTML page (Poland), a plain file (Catalonia) (VXM-014).
+export function fetchText(
+	url: string,
+	options: FetchOptions = {},
+): Promise<string> {
+	return fetchWithRetry(url, options, response => response.text());
 }

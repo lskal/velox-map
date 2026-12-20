@@ -41,9 +41,9 @@ export interface ReadyFile<Row> {
 
 // --- Fetching ---
 
-// Optional request settings for fetchJSON() (lib/fetchers/helpers.ts): a POST body
-// (Overpass), headers, a longer timeout.
-export interface FetchJSONOptions {
+// Optional request settings for fetchJSON() / fetchText() (lib/fetchers/helpers.ts): a
+// POST body (Overpass), headers, a longer timeout.
+export interface FetchOptions {
 	method?: 'GET' | 'POST';
 	body?: string | URLSearchParams;
 	headers?: Record<string, string>;

@@ -1,4 +1,5 @@
 import type { ReadyFile } from '../../src/types/data';
+import type { RawES } from '../../src/types/countries/es';
 import type { RawFR, TrimmedFR } from '../../src/types/countries/fr';
 import type { RawIT } from '../../src/types/countries/it';
 import type { RawNO } from '../../src/types/countries/no';
@@ -10,6 +11,7 @@ import type {
 	SourceKey,
 } from '../../src/types/jobs';
 import { COUNTRY_OSM } from '../../src/config/osm.js';
+import { ES_SOURCE, fetchESSource } from '../../src/lib/fetchers/es.js';
 import {
 	FR_SOURCE,
 	fetchFRSource,
@@ -37,6 +39,11 @@ export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 	fr: async () => {
 		const { dataAsOf, total, rows } = await fetchFRSource();
 		return { source: FR_SOURCE, dataAsOf, total, rows };
+	},
+	// One XML file, cabins + sections; no total in it
+	es: async () => {
+		const { dataAsOf, rows } = await fetchESSource();
+		return { source: ES_SOURCE, dataAsOf, total: null, rows };
 	},
 	// The key stays here, out of src/ (VXM-014 D16); no total in the answer
 	se: async () => {
@@ -77,6 +84,19 @@ export const ROW_VIEW: Record<SourceKey, (row: unknown) => RowView> = {
 			id: String(trimmed['Numéro de radar'] ?? '').trim(),
 			lat: toNumber(trimmed.Latitude),
 			lng: toNumber(trimmed.Longitude),
+		};
+	},
+	// A cabin's point, or a section's <from> point (not the first one in the XML: <to>
+	// comes first); latitude and longitude are separate elements
+	es: row => {
+		const { '@_id': id, predefinedLocation: place } = row as RawES;
+		const point =
+			place?.tpegpointLocation?.point?.pointCoordinates ??
+			place?.tpeglinearLocation?.from?.pointCoordinates;
+		return {
+			id: String(id ?? ''),
+			lat: toNumber(point?.latitude),
+			lng: toNumber(point?.longitude),
 		};
 	},
 	// WGS84 is "POINT (lng lat)"; no geometry → NaN, which the "bounds" check reports
