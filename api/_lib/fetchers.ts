@@ -3,6 +3,7 @@ import type { RawES } from '../../src/types/countries/es';
 import type { RawFR, TrimmedFR } from '../../src/types/countries/fr';
 import type { RawIT } from '../../src/types/countries/it';
 import type { RawNO } from '../../src/types/countries/no';
+import type { RawPL } from '../../src/types/countries/pl';
 import type { RawSE } from '../../src/types/countries/se';
 import type {
 	OfficialFetch,
@@ -19,6 +20,7 @@ import {
 } from '../../src/lib/fetchers/fr.js';
 import { fetchITSource, IT_SOURCE } from '../../src/lib/fetchers/it.js';
 import { fetchNOSource, NO_SOURCE } from '../../src/lib/fetchers/no.js';
+import { fetchPLSource, PL_SOURCE } from '../../src/lib/fetchers/pl.js';
 import { fetchSESource, SE_SOURCE } from '../../src/lib/fetchers/se.js';
 import {
 	toNumber,
@@ -66,6 +68,13 @@ export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 			rows,
 		};
 	},
+	// The four layers of the map page; no date and no total in it (D12)
+	pl: async () => ({
+		source: PL_SOURCE,
+		dataAsOf: new Date().toISOString(),
+		total: null,
+		rows: await fetchPLSource(),
+	}),
 	// Cameras + sections; no date and no total in the answer (D12)
 	no: async () => ({
 		source: NO_SOURCE,
@@ -107,6 +116,16 @@ export const ROW_VIEW: Record<SourceKey, (row: unknown) => RowView> = {
 	},
 	// No coordinates (boxes: null): only the id is checked
 	it: row => ({ id: String((row as RawIT).id ?? ''), lat: NaN, lng: NaN }),
+	// Ids count per layer, so the check's id is layer + id (PP-12, PO-12); a section's
+	// position is its start point
+	pl: row => {
+		const { id, rodzajPomiaru, lat, lon } = row as RawPL;
+		return {
+			id: id === undefined ? '' : `${rodzajPomiaru ?? ''}-${id}`,
+			lat: toNumber(lat),
+			lng: toNumber(lon),
+		};
+	},
 	// The object id; WKT is lat FIRST, a section's position is its line's first point
 	no: row => {
 		const { id, geometri } = row as RawNO;

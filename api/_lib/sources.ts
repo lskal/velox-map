@@ -78,6 +78,14 @@ export const SOURCES: Record<SourceKey, SourceConfig> = {
 		// One generous box around mainland Norway, like France's (VXM-014 D14)
 		boxes: [[57.8, 4.4, 71.3, 31.3]],
 	},
+	pl: {
+		country: 'PL',
+		job: 'pl',
+		served: false, // collected only until the app reads it (VXM-022)
+		alertDays: 3,
+		// One generous box around Poland, like France's (VXM-014 D14)
+		boxes: [[48.9, 14.0, 55.0, 24.3]],
+	},
 	se: {
 		country: 'SE',
 		job: 'se',

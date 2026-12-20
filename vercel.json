@@ -35,6 +35,12 @@
 			"path": "/api/cron/official/no",
 			"requestMethod": "GET"
 		},
+		"pl": {
+			"schedule": "53 4 * * *",
+			"timezone": "Europe/Rome",
+			"path": "/api/cron/official/pl",
+			"requestMethod": "GET"
+		},
 		"se": {
 			"schedule": "13 5 * * *",
 			"timezone": "Europe/Rome",
