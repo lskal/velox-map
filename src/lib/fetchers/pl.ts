@@ -16,8 +16,6 @@ export const PL_SOURCE: DataSource = {
 	licence: 'CC BY 4.0',
 };
 
-const PAGE_URL = 'https://www.canard.gitd.gov.pl/cms/o-nas/mapa-urzadzen';
-
 // Point cameras, section cameras, red-light cameras, control points (empty so far)
 const LAYERS = [
 	'fotoradaryPP',
@@ -43,8 +41,16 @@ const readLayer = (page: string, key: string): RawPL[] => {
 };
 
 // Every layer's devices as the page gives them - no normalising. No date and no total in
-// the page: the fetch time stands for the date, which GITD asks to cite (D12).
-export async function fetchPLSource(): Promise<RawPL[]> {
-	const page = await fetchText(PAGE_URL);
+// the page: the fetch time stands for the date, which GITD asks to cite (D12). GITD's site
+// drops connections from Vercel (2026-12-20), so the page comes through our Cloudflare
+// Worker (workers/relay.js, VXM-014 D18), unchanged. Its address and key come from the
+// job (api/_lib/fetchers.ts), never from src/.
+export async function fetchPLSource(
+	relayUrl: string,
+	relayKey: string,
+): Promise<RawPL[]> {
+	const page = await fetchText(relayUrl, {
+		headers: { Authorization: `Bearer ${relayKey}` },
+	});
 	return LAYERS.flatMap(key => readLayer(page, key));
 }

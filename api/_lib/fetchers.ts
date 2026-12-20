@@ -36,6 +36,15 @@ import { SOURCES } from './sources.js';
 // sources.ts. The fetchers themselves live in src/lib/fetchers/, where VXM-022's
 // normalisers will sit next to them.
 
+// The Cloudflare relay (VXM-014 D18) for the sources that drop Vercel's connections (Italy,
+// Poland): <RELAY_URL>/<source> and the key, both Vercel env vars. Missing → the run fails.
+const relay = (source: SourceKey) => {
+	const url = process.env.RELAY_URL;
+	const key = process.env.RELAY_KEY;
+	if (!url || !key) throw new Error('RELAY_URL or RELAY_KEY is not set');
+	return { url: `${url}/${source}`, key };
+};
+
 // Fetch the source: every page, each request retried (VXM-012 R2).
 export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 	fr: async () => {
@@ -56,10 +65,7 @@ export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 	},
 	// Through the Cloudflare relay (D18): one answer with its own count; no date (D12)
 	it: async () => {
-		const url = process.env.MIT_RELAY_URL;
-		const key = process.env.MIT_RELAY_KEY;
-		if (!url || !key)
-			throw new Error('MIT_RELAY_URL or MIT_RELAY_KEY is not set');
+		const { url, key } = relay('it');
 		const { total, rows } = await fetchITSource(url, key);
 		return {
 			source: IT_SOURCE,
@@ -68,13 +74,17 @@ export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 			rows,
 		};
 	},
-	// The four layers of the map page; no date and no total in it (D12)
-	pl: async () => ({
-		source: PL_SOURCE,
-		dataAsOf: new Date().toISOString(),
-		total: null,
-		rows: await fetchPLSource(),
-	}),
+	// Through the relay too (D18): the four layers of the map page; no date and no total
+	// in it (D12)
+	pl: async () => {
+		const { url, key } = relay('pl');
+		return {
+			source: PL_SOURCE,
+			dataAsOf: new Date().toISOString(),
+			total: null,
+			rows: await fetchPLSource(url, key),
+		};
+	},
 	// Cameras + sections; no date and no total in the answer (D12)
 	no: async () => ({
 		source: NO_SOURCE,

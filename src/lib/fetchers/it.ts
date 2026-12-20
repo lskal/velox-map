@@ -20,7 +20,7 @@ const TIMEOUT_MS = 60_000;
 
 // The rows as the source gives them, plus its own count for the "total" check - no
 // normalising. MIT drops connections from cloud networks (Vercel's AWS, GitHub's Azure;
-// 2026-12-02), so the request goes through our Cloudflare Worker (workers/mit-relay.js,
+// 2026-12-02), so the request goes through our Cloudflare Worker (workers/relay.js,
 // VXM-014 D18), which asks MIT for every row and passes the answer back as it is. Its
 // address and key come from the job (api/_lib/fetchers.ts), never from src/.
 export async function fetchITSource(
