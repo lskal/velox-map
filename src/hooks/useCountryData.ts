@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
 import { loadFR } from '@/lib/fetchers/fr';
-import type { CountryData } from '@/types/data';
+import type { CountryData, CountryResult } from '@/types/data';
+import type { CountryCode } from '@/types/map';
 
-// The French cameras for the page (VXM-007 plan D1): loaded once, again on retry() -
-// from the ready file at /data/fr.json (VXM-012 R7). App passes the result down - map, status card and footer.
-export function useFranceData(): CountryData & { retry: () => void } {
+// Each country's loader: its ready file, normalised (VXM-012 R7). A country joins here
+// when the app reads its data (VXM-022).
+const LOADERS: Record<CountryCode, () => Promise<CountryResult>> = {
+	FR: loadFR,
+};
+
+// A country's cameras for the page (VXM-007 plan D1): loaded once, again on retry().
+// MapPage passes the result down - map, status card and footer.
+export function useCountryData(
+	country: CountryCode,
+): CountryData & { retry: () => void } {
 	const [data, setData] = useState<CountryData>({
 		status: 'loading',
 		cameras: [],
@@ -17,12 +26,12 @@ export function useFranceData(): CountryData & { retry: () => void } {
 		// StrictMode runs this twice in dev: the first run is cancelled, its result ignored.
 		let cancelled = false;
 
-		loadFR()
+		LOADERS[country]()
 			.then(result => {
 				if (cancelled) return;
 				if (result.skipped.length > 0) {
 					console.warn(
-						`France: ${result.skipped.length} rows skipped`,
+						`${country}: ${result.skipped.length} rows skipped`,
 						result.skipped,
 					);
 				}
@@ -35,14 +44,14 @@ export function useFranceData(): CountryData & { retry: () => void } {
 			})
 			.catch((error: unknown) => {
 				if (cancelled) return;
-				console.error('France: data could not be loaded', error);
+				console.error(`${country}: data could not be loaded`, error);
 				setData(current => ({ ...current, status: 'error' }));
 			});
 
 		return () => {
 			cancelled = true;
 		};
-	}, [attempt]);
+	}, [country, attempt]);
 
 	const retry = () => {
 		setData(current => ({ ...current, status: 'loading' }));

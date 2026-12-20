@@ -7,6 +7,7 @@ import type {
 	OsmQuery,
 	OsmRequestLog,
 	PublishResult,
+	SourceCountry,
 	SourceKey,
 	SourceOsm,
 } from '../../src/types/jobs';
@@ -18,7 +19,6 @@ import type {
 	OverpassNode,
 	OverpassWay,
 } from '../../src/types/osm';
-import type { CountryCode } from '../../src/types/map';
 import {
 	blobPath,
 	blobWrites,
@@ -57,7 +57,7 @@ const IGNORE = ['generatedAt'];
 
 // The area filter: only what lies inside the country (VXM-012 T1: the box alone reached
 // into the neighbours).
-const area = (country: CountryCode) =>
+const area = (country: SourceCountry) =>
 	`area["ISO3166-1"="${country}"][admin_level=2]->.country;`;
 
 const QUERIES: Record<
@@ -146,7 +146,7 @@ const buildMore = (
 	roads: OverpassElement[],
 	generatedAt: string,
 	osm: SourceOsm,
-	country: CountryCode,
+	country: SourceCountry,
 ): OsmMoreFile => {
 	const cameras = roads.filter(
 		(element): element is OverpassNode => element.type === 'node',

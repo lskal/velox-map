@@ -1,4 +1,4 @@
-import type { FetchJSONOptions } from '@/types/data';
+import type { FetchOptions } from '@/types/data';
 
 // Helpers shared by the country fetchers (data-sources.md → Shared helpers).
 
@@ -15,6 +15,18 @@ export function toNumber(value: unknown): number {
 	return typeof value === 'number' ? value : parseFloat(String(value ?? ''));
 }
 
+// A number written with a decimal comma ("49,97644444", Poland) → 49.97644444; else NaN.
+export function decimalComma(value: unknown): number {
+	return toNumber(String(value ?? '').replace(',', '.'));
+}
+
+// The numbers of a WKT geometry, in order: "POINT (13.01 56.70)" → [13.01, 56.7]; for a
+// (MULTI)LINESTRING the first point's come first. The order is the source's own (Sweden
+// lng lat, Norway lat lng); no numbers → [].
+export function wktNumbers(wkt: unknown): number[] {
+	return (String(wkt ?? '').match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+}
+
 // A request that came back with an error status. 4xx = our request is wrong, don't retry.
 export class HttpError extends Error {
 	status: number;
@@ -29,13 +41,25 @@ const RETRY_WAITS_MS = [2_000, 5_000]; // plan.md → Data flow: up to 2 retries
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-// A request + JSON with the retry rule of plan.md → Data flow (2026-11-13): a timeout, a
-// network error or a 5xx is tried again up to 2 times; a 4xx is not. Used by the app and
-// by the scheduled jobs (VXM-012).
-export async function fetchJSON<T>(
+// Node's "fetch failed" hides the real reason in error.cause (a timeout on connect, a
+// refused or reset connection, DNS…): put its code in the message, so the status says it.
+const withCause = (error: unknown, url: string): unknown => {
+	if (!(error instanceof Error) || !(error.cause instanceof Error))
+		return error;
+	const cause = error.cause as Error & { code?: string };
+	return new Error(
+		`${error.message} (${cause.code ?? cause.message}) - ${url}`,
+	);
+};
+
+// A request with the retry rule of plan.md → Data flow (2026-11-13): a timeout, a network
+// error or a 5xx is tried again up to 2 times; a 4xx is not. read() takes the body (JSON or
+// text) inside the try, so a body cut off halfway is retried too.
+const fetchWithRetry = async <T>(
 	url: string,
-	options: FetchJSONOptions = {},
-): Promise<T> {
+	options: FetchOptions,
+	read: (response: Response) => Promise<T>,
+): Promise<T> => {
 	const { timeoutMs = TIMEOUT_MS, ...init } = options;
 	for (let attempt = 0; ; attempt++) {
 		// Our own timer, not AbortSignal.timeout(): that one doesn't keep Node running,
@@ -53,12 +77,12 @@ export async function fetchJSON<T>(
 					`${response.status} ${response.statusText} - ${url}`,
 				);
 			}
-			return (await response.json()) as T;
+			return await read(response);
 		} catch (error) {
 			const retryable =
 				!(error instanceof HttpError) || error.status >= 500;
 			const wait = RETRY_WAITS_MS[attempt];
-			if (!retryable || wait === undefined) throw error;
+			if (!retryable || wait === undefined) throw withCause(error, url);
 			const reason =
 				error instanceof HttpError
 					? error.status
@@ -73,4 +97,39 @@ export async function fetchJSON<T>(
 			clearTimeout(timer);
 		}
 	}
+};
+
+// JSON answers - used by the app and by the scheduled jobs (VXM-012).
+export function fetchJSON<T>(
+	url: string,
+	options: FetchOptions = {},
+): Promise<T> {
+	return fetchWithRetry(
+		url,
+		options,
+		response => response.json() as Promise<T>,
+	);
+}
+
+// A text file and its Last-Modified header - the file's own date (Catalonia, VXM-014 D12).
+export function fetchTextAndDate(
+	url: string,
+	options: FetchOptions = {},
+): Promise<{ text: string; lastModified: string | null }> {
+	return fetchWithRetry(url, options, async response => ({
+		text: await response.text(),
+		lastModified: response.headers.get('Last-Modified'),
+	}));
+}
+
+// Text answers - XML (Spain), CSV (Poland, in windows-1250), a plain file (Catalonia)
+// (VXM-014). The encoding when a file isn't UTF-8.
+export function fetchText(
+	url: string,
+	options: FetchOptions = {},
+	encoding = 'utf-8',
+): Promise<string> {
+	return fetchWithRetry(url, options, async response =>
+		new TextDecoder(encoding).decode(await response.arrayBuffer()),
+	);
 }

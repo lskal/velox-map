@@ -7,7 +7,7 @@ import StatusNote from '@/components/StatusNote/StatusNote';
 import { MEDIA_DESKTOP } from '@/config/breakpoints';
 import { STALE_DAYS } from '@/config/data';
 import { COUNTRY_OSM } from '@/config/osm';
-import { useFranceData } from '@/hooks/useFranceData';
+import { useCountryData } from '@/hooks/useCountryData';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useOsmExtras } from '@/hooks/useOsmExtras';
 import { buildCard } from '@/lib/card/buildCard';
@@ -21,9 +21,8 @@ import styles from './MapPage.module.scss';
 // The map page (VXM-013 R11): the country's data, the OSM extras, the selection and its
 // card, the stale line, the status cards and the mobile pill. Moved from App as it was;
 // only what the header and footer need goes through the map store (R12).
-// The data hook is still France's: one per country comes with the other countries.
 export default function MapPage({ country }: MapPageProps) {
-	const data = useFranceData();
+	const data = useCountryData(country);
 	const desktop = useMediaQuery(MEDIA_DESKTOP);
 	const osmSettings = COUNTRY_OSM[country];
 	const osm = useOsmExtras(osmSettings, data.cameras);

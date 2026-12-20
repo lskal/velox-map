@@ -16,6 +16,42 @@
 			"timezone": "Europe/Rome",
 			"path": "/api/cron/osm/fr",
 			"requestMethod": "GET"
+		},
+		"it": {
+			"schedule": "29 4 * * *",
+			"timezone": "Europe/Rome",
+			"path": "/api/cron/official/it",
+			"requestMethod": "GET"
+		},
+		"es": {
+			"schedule": "41 4 * * *",
+			"timezone": "Europe/Rome",
+			"path": "/api/cron/official/es",
+			"requestMethod": "GET"
+		},
+		"es-ct": {
+			"schedule": "47 4 * * *",
+			"timezone": "Europe/Rome",
+			"path": "/api/cron/official/es-ct",
+			"requestMethod": "GET"
+		},
+		"no": {
+			"schedule": "7 5 * * *",
+			"timezone": "Europe/Rome",
+			"path": "/api/cron/official/no",
+			"requestMethod": "GET"
+		},
+		"pl": {
+			"schedule": "53 4 * * *",
+			"timezone": "Europe/Rome",
+			"path": "/api/cron/official/pl",
+			"requestMethod": "GET"
+		},
+		"se": {
+			"schedule": "13 5 * * *",
+			"timezone": "Europe/Rome",
+			"path": "/api/cron/official/se",
+			"requestMethod": "GET"
 		}
 	}
 }
