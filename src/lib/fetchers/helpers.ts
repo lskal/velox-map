@@ -111,6 +111,17 @@ export function fetchJSON<T>(
 	);
 }
 
+// A text file and its Last-Modified header - the file's own date (Catalonia, VXM-014 D12).
+export function fetchTextAndDate(
+	url: string,
+	options: FetchOptions = {},
+): Promise<{ text: string; lastModified: string | null }> {
+	return fetchWithRetry(url, options, async response => ({
+		text: await response.text(),
+		lastModified: response.headers.get('Last-Modified'),
+	}));
+}
+
 // Text answers - XML (Spain), CSV (Poland, in windows-1250), a plain file (Catalonia)
 // (VXM-014). The encoding when a file isn't UTF-8.
 export function fetchText(

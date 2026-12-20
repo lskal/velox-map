@@ -62,6 +62,18 @@ export const SOURCES: Record<SourceKey, SourceConfig> = {
 			[27.4, -18.4, 29.6, -13.2],
 		],
 	},
+	'es-ct': {
+		country: 'ES',
+		job: 'es-ct',
+		served: false, // collected only until the app reads it (VXM-022)
+		alertDays: 3,
+		// One generous box around Catalonia (VXM-014 D14) - also the fetcher's limit for
+		// dropping the rows whose X / Y are wrong
+		boxes: [[40.4, 0.1, 42.95, 3.4]],
+		// 17 of 248 rows can't be placed (7 %, 2026-12-01): up to 10 % is the file as it
+		// is, more means it changed (D11)
+		maxDropped: 0.1,
+	},
 	it: {
 		country: 'IT',
 		job: 'it',

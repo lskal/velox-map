@@ -1,5 +1,6 @@
 import type { ReadyFile } from '../../src/types/data';
 import type { RawES } from '../../src/types/countries/es';
+import type { RawESCT } from '../../src/types/countries/es-ct';
 import type { RawFR, TrimmedFR } from '../../src/types/countries/fr';
 import type { RawIT } from '../../src/types/countries/it';
 import type { RawNO } from '../../src/types/countries/no';
@@ -13,6 +14,11 @@ import type {
 } from '../../src/types/jobs';
 import { COUNTRY_OSM } from '../../src/config/osm.js';
 import { ES_SOURCE, fetchESSource } from '../../src/lib/fetchers/es.js';
+import {
+	ES_CT_SOURCE,
+	fetchESCTSource,
+	positionESCT,
+} from '../../src/lib/fetchers/es-ct.js';
 import {
 	FR_SOURCE,
 	fetchFRSource,
@@ -75,6 +81,13 @@ export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 			rows,
 		};
 	},
+	// Trànsit's radars.txt: its Last-Modified date, no total; bad rows dropped (D11)
+	'es-ct': async () => {
+		const [box] = SOURCES['es-ct'].boxes ?? [];
+		if (!box) throw new Error('Catalonia: no box in SOURCES');
+		const { dataAsOf, rows, dropped } = await fetchESCTSource(box);
+		return { source: ES_CT_SOURCE, dataAsOf, total: null, rows, dropped };
+	},
 	// dane.gov.pl's newest device file (D19): its own date, no total; bad rows dropped
 	pl: async () => {
 		const [box] = SOURCES.pl.boxes ?? [];
@@ -114,6 +127,12 @@ export const ROW_VIEW: Record<SourceKey, (row: unknown) => RowView> = {
 			lat: toNumber(point?.latitude),
 			lng: toNumber(point?.longitude),
 		};
+	},
+	// Road + km point (D13); the position from X / Y (UTM 31N), only for the checks
+	'es-ct': row => {
+		const view = row as RawESCT;
+		const [lng, lat] = positionESCT(view);
+		return { id: `${view.Via} ${view.PK}`, lat, lng };
 	},
 	// WGS84 is "POINT (lng lat)"; no geometry → NaN, which the "bounds" check reports
 	se: row => {
