@@ -23,6 +23,7 @@ import { fetchNOSource, NO_SOURCE } from '../../src/lib/fetchers/no.js';
 import { fetchPLSource, PL_SOURCE } from '../../src/lib/fetchers/pl.js';
 import { fetchSESource, SE_SOURCE } from '../../src/lib/fetchers/se.js';
 import {
+	decimalComma,
 	toNumber,
 	trimKeys,
 	wktNumbers,
@@ -36,8 +37,8 @@ import { SOURCES } from './sources.js';
 // sources.ts. The fetchers themselves live in src/lib/fetchers/, where VXM-022's
 // normalisers will sit next to them.
 
-// The Cloudflare relay (VXM-014 D18) for the sources that drop Vercel's connections (Italy,
-// Poland): <RELAY_URL>/<source> and the key, both Vercel env vars. Missing → the run fails.
+// The Cloudflare relay (VXM-014 D18) for a source that drops Vercel's connections (Italy):
+// <RELAY_URL>/<source> and the key, both Vercel env vars. Missing → the run fails.
 const relay = (source: SourceKey) => {
 	const url = process.env.RELAY_URL;
 	const key = process.env.RELAY_KEY;
@@ -74,16 +75,12 @@ export const OFFICIAL_FETCH: Record<SourceKey, () => Promise<OfficialFetch>> = {
 			rows,
 		};
 	},
-	// Through the relay too (D18): the four layers of the map page; no date and no total
-	// in it (D12)
+	// dane.gov.pl's newest device file (D19): its own date, no total; bad rows dropped
 	pl: async () => {
-		const { url, key } = relay('pl');
-		return {
-			source: PL_SOURCE,
-			dataAsOf: new Date().toISOString(),
-			total: null,
-			rows: await fetchPLSource(url, key),
-		};
+		const [box] = SOURCES.pl.boxes ?? [];
+		if (!box) throw new Error('Poland: no box in SOURCES');
+		const { dataAsOf, rows, dropped } = await fetchPLSource(box);
+		return { source: PL_SOURCE, dataAsOf, total: null, rows, dropped };
 	},
 	// Cameras + sections; no date and no total in the answer (D12)
 	no: async () => ({
@@ -126,14 +123,14 @@ export const ROW_VIEW: Record<SourceKey, (row: unknown) => RowView> = {
 	},
 	// No coordinates (boxes: null): only the id is checked
 	it: row => ({ id: String((row as RawIT).id ?? ''), lat: NaN, lng: NaN }),
-	// Ids count per layer, so the check's id is layer + id (PP-12, PO-12); a section's
-	// position is its start point
+	// The serial number (unique; the location code isn't - a section has one per direction);
+	// the start point, written with decimal commas
 	pl: row => {
-		const { id, rodzajPomiaru, lat, lon } = row as RawPL;
+		const plRow = row as RawPL;
 		return {
-			id: id === undefined ? '' : `${rodzajPomiaru ?? ''}-${id}`,
-			lat: toNumber(lat),
-			lng: toNumber(lon),
+			id: plRow['Numer seryjny'] ?? '',
+			lat: decimalComma(plRow['Szerokość geograficzna - początek']),
+			lng: decimalComma(plRow['Długość geograficzna - początek']),
 		};
 	},
 	// The object id; WKT is lat FIRST, a section's position is its line's first point

@@ -15,6 +15,11 @@ export function toNumber(value: unknown): number {
 	return typeof value === 'number' ? value : parseFloat(String(value ?? ''));
 }
 
+// A number written with a decimal comma ("49,97644444", Poland) → 49.97644444; else NaN.
+export function decimalComma(value: unknown): number {
+	return toNumber(String(value ?? '').replace(',', '.'));
+}
+
 // The numbers of a WKT geometry, in order: "POINT (13.01 56.70)" → [13.01, 56.7]; for a
 // (MULTI)LINESTRING the first point's come first. The order is the source's own (Sweden
 // lng lat, Norway lat lng); no numbers → [].
@@ -106,10 +111,14 @@ export function fetchJSON<T>(
 	);
 }
 
-// Text answers - XML (Spain), an HTML page (Poland), a plain file (Catalonia) (VXM-014).
+// Text answers - XML (Spain), CSV (Poland, in windows-1250), a plain file (Catalonia)
+// (VXM-014). The encoding when a file isn't UTF-8.
 export function fetchText(
 	url: string,
 	options: FetchOptions = {},
+	encoding = 'utf-8',
 ): Promise<string> {
-	return fetchWithRetry(url, options, response => response.text());
+	return fetchWithRetry(url, options, async response =>
+		new TextDecoder(encoding).decode(await response.arrayBuffer()),
+	);
 }

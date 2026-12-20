@@ -1,6 +1,6 @@
 // VXM-014 D18 - the relay, a Cloudflare Worker, for official sources that drop connections
-// from cloud networks: MIT (Italy - Vercel's AWS and GitHub's Azure, 2026-12-02) and GITD
-// (Poland - Vercel, 2026-12-20). Both answer Cloudflare. A job calls <Worker URL>/<source>;
+// from cloud networks: MIT (Italy - Vercel's AWS and GitHub's Azure, 2026-12-02), which
+// answers Cloudflare. One entry per source, so another can join if it ever needs to. A job calls <Worker URL>/<source>;
 // the Worker asks that source's one fixed address and passes the answer back unchanged -
 // no parsing, which fits the free plan's few ms of CPU.
 //
@@ -17,10 +17,6 @@ const SOURCES = {
 			'X-Requested-With': 'XMLHttpRequest',
 			Accept: 'application/json',
 		},
-	},
-	pl: {
-		url: 'https://www.canard.gitd.gov.pl/cms/o-nas/mapa-urzadzen',
-		headers: {},
 	},
 };
 

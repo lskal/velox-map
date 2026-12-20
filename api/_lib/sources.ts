@@ -83,8 +83,12 @@ export const SOURCES: Record<SourceKey, SourceConfig> = {
 		job: 'pl',
 		served: false, // collected only until the app reads it (VXM-022)
 		alertDays: 3,
-		// One generous box around Poland, like France's (VXM-014 D14)
+		// One generous box around Poland, like France's (VXM-014 D14) - also the fetcher's
+		// limit for dropping GITD's typos
 		boxes: [[48.9, 14.0, 55.0, 24.3]],
+		// GITD's file has a few typed-wrong positions (2 of 748 on 2026-06-30): up to 1 %
+		// dropped is fine, more means the file changed
+		maxDropped: 0.01,
 	},
 	se: {
 		country: 'SE',
