@@ -31,3 +31,6 @@ velox-map-design/
 
 # Patches from Claude, kept locally while a task is applied
 .patches/
+
+# The Vercel CLI link (vercel link) - project and team ids, local only
+.vercel
